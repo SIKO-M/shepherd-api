@@ -1,1 +1,321 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>سگ گله‌بان</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#fff8e8;--glass:rgba(24,34,18,.62);--gold:#ffd34d;--red:#ff5a4d;--green:#7bd35a;--card:#2a3a20}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--glass:rgba(14,22,10,.7)}}
+:root[data-theme="dark"]{--glass:rgba(14,22,10,.7)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#3f7a2b;overflow:hidden;font-family:"Vazirmatn",Tahoma,sans-serif;color:var(--ink);touch-action:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top,0px));display:flex;gap:8px;align-items:center;pointer-events:none}
+.pill{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+#hpw{flex:1;height:20px;border-radius:999px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.2);overflow:hidden;position:relative}
+#hp{height:100%;width:100%;background:linear-gradient(90deg,#ff5a4d,#ffa24d);transition:width .15s}
+#hpt{position:absolute;inset:0;text-align:center;font-size:12px;line-height:18px;font-weight:800;text-shadow:0 1px 2px #000}
+#ban{position:fixed;top:30%;left:0;right:0;text-align:center;font-size:44px;font-weight:800;text-shadow:0 4px 18px #000;opacity:0;pointer-events:none;transition:opacity .5s}
+#ban.on{opacity:1}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));background:rgba(12,22,8,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);overflow:auto;touch-action:pan-y}
+.ov.on{display:flex}
+.ov h1{margin:0;font-size:34px;font-weight:800}
+.ov h2{margin:4px 0;font-size:15px;color:var(--gold)}
+.ov p{margin:0;opacity:.85;font-size:14px;text-align:center;line-height:1.8}
+.btn{background:linear-gradient(#ffd34d,#ffae2b);color:#3a2300;border:0;border-radius:14px;padding:12px 28px;font:800 17px "Vazirmatn",Tahoma,sans-serif;cursor:pointer;box-shadow:0 5px 0 #b87a12}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #b87a12}
+.btn[disabled]{opacity:.4;filter:grayscale(1)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%;max-width:560px}
+.cd{flex:1 1 150px;max-width:180px;background:var(--card);border:2px solid #5d7a45;border-radius:16px;padding:12px 8px;text-align:center;cursor:pointer;font:inherit;color:inherit}
+.cd.sel{border-color:var(--gold);box-shadow:0 0 0 3px #ffd34d55;transform:translateY(-3px)}
+.cd .ic{font-size:36px}.cd b{display:block;margin:2px 0;font-size:15px}.cd span{font-size:12px;opacity:.8;line-height:1.6;display:block}.cd i{font-style:normal;color:var(--gold);font-size:12px}
+.st{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:8px 12px;width:100%;max-width:560px}
+.st .n{flex:1;font-size:14px;font-weight:700}.st .n small{display:block;font-weight:400;opacity:.7;font-size:12px}
+.st button{background:var(--green);color:#143006;border:0;border-radius:10px;padding:8px 14px;font:800 14px "Vazirmatn",Tahoma,sans-serif;cursor:pointer}
+.st button[disabled]{opacity:.35}
+#sp{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));left:10px;background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:6px 9px;font-size:10.5px;line-height:1.75;pointer-events:none;max-width:170px}
+#ctl{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));right:10px;display:flex;flex-direction:column;gap:8px}
+#ctl button{background:var(--glass);color:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:50%;width:38px;height:38px;font-size:16px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.btn.dg{background:linear-gradient(#ff8a7a,#e0533f);box-shadow:0 5px 0 #8e2a1c;color:#fff}
+.rec{font-size:13px;opacity:.9;line-height:1.9;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="pill" id="stg"></div><div id="hpw"><div id="hp"></div><div id="hpt"></div></div><div class="pill" id="pts"></div></div>
+<div id="sp"></div><div id="ctl"><button id="pz" title="توقف">⏸</button><button id="qt" title="خروج">🚪</button><button id="sx" title="سرعت">⏩</button></div>
+<div id="ban"></div>
+<div class="ov on" id="ov"></div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var fa1=function(n){return String(Math.round(n*10)/10).replace(/\d/g,function(d){return"۰۱۲۳۴۵۶۷۸۹"[d]})};
+var fa=function(n){return String(Math.round(n)).replace(/\d/g,function(d){return"۰۱۲۳۴۵۶۷۸۹"[d]})};
+/* ───── تنظیمات بالانس (قابل تغییر) ───── */
+var CFG={
+ dog:{hp:8,atk:10,def:5,aspd:1,speed:175},
+ enemy:{hp:8,atk:1.2,speed:1,hpGrow:1.26,atkGrow:1.17,spdGrow:1.025,hpPerWave:.05},
+ killPts:5,killPtsPerStage:.1,
+ fodderPts:10,fodderPerStage:.2,fodderHp:.06,fodderPenaltyMul:2,
+ costBase:{hp:30,def:34,atk:32,spd:40},costGrow:1.36,
+ cardBase:110,cardGrow:1.85,
+ perLvl:{hp:2,def:1.5,atk:1.5,spd:.1},
+ api:"",maxPaidCards:2,buysPerBreak:3,speedAdAttacks:3,bonusCap:250,iap:{pack:49000,shield:29000,fire:39000,bolt:59000,wool:39000},healAfterAttack:.2,attacksPerStage:10,cardMax:5,interest:.05,interestCap:60
+};
+var TY={fox:{e:"🦊",hp:.8,atk:.9,sp:48,r:9,pt:1},wolf:{e:"🐺",hp:1,atk:1.15,sp:42,r:10,pt:1.5},bear:{e:"🐻",hp:3,atk:2,sp:26,r:15,pt:3}};
+var CB={fire:{d:4,i:.6},bolt:{d:14,i:3},wool:{d:4,i:2},pack:{d:6,i:1.1}};
+function cs(k,l,ud,us){l=l||G.cd[k];var u=(G.up&&G.up[k])||{d:0,s:0};ud=ud==null?u.d:ud;us=us==null?u.s:us;var f=1+.35*ud,q=Math.pow(.85,us);return{
+ fire:{dmg:CB.fire.d*f,iv:CB.fire.i*q,sp:2.8*(1+.15*us),n:l+1},
+ bolt:{dmg:CB.bolt.d*f,iv:CB.bolt.i*q,n:1+Math.floor(l/2)},
+ wool:{dmg:CB.wool.d*f,iv:CB.wool.i*q,n:Math.min(6,l+1)},
+ pack:{dmg:CB.pack.d*f,iv:CB.pack.i*q,n:l}}[k]}
+function ucost(t,lv){return Math.round((t==="d"?60:70)*Math.pow(1.6,lv))}
+var CARDS={
+ pack:{ic:"🐕",n:"دسته سگ‌ها",d:function(l){var c=cs("pack",l);return fa(c.n)+" سگ‌یار · آسیب "+fa1(c.dmg)+" · هر "+fa1(c.iv)+" ثانیه"}},
+ shield:{ic:"🛡️",n:"سپر گوسفندان",d:function(l){return"کاهش "+fa(l*15)+"٪ آسیب گله"}},
+ fire:{ic:"🔥",n:"گلوله‌های آتش",d:function(l){var c=cs("fire",l);return fa(c.n)+" گلوله · آسیب "+fa1(c.dmg)+" · چرخش "+fa1(c.sp)+"×"}},
+ bolt:{ic:"⚡",n:"رعد و برق",d:function(l){var c=cs("bolt",l);return fa(c.n)+" صاعقه · آسیب "+fa1(c.dmg)+" · هر "+fa1(c.iv)+" ثانیه"}},
+ wool:{ic:"🧶",n:"گلوله پشمی",d:function(l){var c=cs("wool",l);return fa(c.n)+" گوسفند · آسیب "+fa1(c.dmg)+" · هر "+fa1(c.iv)+" ثانیه"}}
+};
+var STN={hp:["❤️","جان"],def:["🛡","دفاع"],atk:["⚔️","حمله"],spd:["⚡","سرعت حمله"]};
+/* ───── رکوردها (۱۰۰ رکورد برتر) ───── */
+function recs(){try{return JSON.parse(localStorage.getItem("shep_rec")||"[]")}catch(e){return[]}}
+function saveRec(r){var a=recs();a.push(r);a.sort(function(x,y){return y.k-x.k});a=a.slice(0,100);try{localStorage.setItem("shep_rec",JSON.stringify(a))}catch(e){}return a}
+function owned(){try{return JSON.parse(localStorage.getItem("shep_own")||"[]")}catch(e){return[]}}
+function setOwned(a){try{localStorage.setItem("shep_own",JSON.stringify(a))}catch(e){}}
+function recHtml(a){if(!a.length)return"";return"<h2>🏆 برترین رکوردها</h2><div class='rec'>"+a.slice(0,5).map(function(r,i){return fa(i+1)+". مرحله "+fa(r.s)+" · حمله "+fa(r.a)+" · "+fa(r.t)+" امتیاز"}).join("<br>")+"</div>"}
+/* ───── بوم و مقیاس ───── */
+var cv=$("c"),g=cv.getContext("2d"),W,H,K,D,bg;
+function fit(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;K=Math.min(W,H)/340;
+ bg=document.createElement("canvas");bg.width=cv.width;bg.height=cv.height;var b=bg.getContext("2d");
+ var gr=b.createRadialGradient(bg.width/2,bg.height/2,20,bg.width/2,bg.height/2,Math.max(bg.width,bg.height)*.7);gr.addColorStop(0,"#6dbb43");gr.addColorStop(1,"#3d7a2a");b.fillStyle=gr;b.fillRect(0,0,bg.width,bg.height);
+ for(var i=0;i<420;i++){var x=Math.random()*bg.width,y=Math.random()*bg.height;b.fillStyle=Math.random()<.5?"rgba(30,80,20,.28)":"rgba(170,230,110,.2)";b.beginPath();b.ellipse(x,y,2*D,5*D,(Math.random()-.5)*.6,0,7);b.fill()}
+ for(var j=0;j<40;j++){b.fillStyle=["#fff3b0","#ffd0e0","#ffffff"][j%3];b.beginPath();b.arc(Math.random()*bg.width,Math.random()*bg.height,2*D,0,7);b.fill()}}
+addEventListener("resize",fit);fit();
+var HW=function(){return W/2/K},HH=function(){return H/2/K};
+/* ───── وضعیت بازی ───── */
+var G,dog,E,F,SH,HP,FL,BO,PR,sp,fq,ptr=null,state="start",orbA=0,boltT=0,woolT=0,endT=0,shake=0;
+function newGame(){G={s:1,a:0,pts:0,tot:0,kills:0,lv:{hp:0,def:0,atk:0,spd:0},cd:{pack:0,shield:0,fire:0,bolt:0,wool:0},up:{pack:{d:0,s:0},fire:{d:0,s:0},bolt:{d:0,s:0},wool:{d:0,s:0}}};
+ dog={vx:0,vy:0,x:0,y:90,hp:CFG.dog.hp,cd:0,face:1,fl:0,r:10};E=[];F=[];FL=[];BO=[];PR=[];HP=[];
+ G.buys=0;G.spd=0;GS=1;owned().forEach(function(k){if(G.cd[k]!=null)G.cd[k]=1});SH=[];for(var i=0;i<6;i++)SH.push({x:Math.cos(i)*20,y:Math.sin(i)*20,tx:0,ty:0,t:Math.random()*2,hop:0});}
+function S(){var l=G.lv;return{max:CFG.dog.hp+l.hp*CFG.perLvl.hp,def:CFG.dog.def+l.def*CFG.perLvl.def,atk:CFG.dog.atk+l.atk*CFG.perLvl.atk,aspd:CFG.dog.aspd+l.spd*CFG.perLvl.spd}}
+function cost(k){return Math.round(CFG.costBase[k]*Math.pow(CFG.costGrow,G.lv[k]))}
+/* ───── موج‌ها ───── */
+function pickType0(w){var r=Math.random();if(w<=3)return"fox";if(w<=6)return r<.5?"fox":"wolf";if(w<=9)return r<.7?"wolf":"bear";return r<.35?"bear":"wolf"}
+function pickType(w){var r=Math.random(),b=Math.min(.6,.04*(G.s-1));if(w<=2)return r<b?"wolf":"fox";if(w<=5)return r<.5?"fox":"wolf";if(w<=8)return r<.25+b?"bear":"wolf";return r<.45+b?"bear":"wolf"}
+function beginAttack(){G.a++;if(G.a>CFG.attacksPerStage){G.a=1;G.s++}
+ qMax("reach_stage",G.s);var n=4+Math.floor((G.s-1)*1.5)+Math.floor(G.a*.8);sp={q:[],t:1.5,gap:7.5/n};for(var i=0;i<n;i++)sp.q.push(pickType(G.a));
+ fq=[];var hpR=dog.hp/S().max,ch=.28+(hpR<.5?.25:0)+(G.a===CFG.attacksPerStage?.2:0);
+ if(G.a>1&&Math.random()<ch){var c=2+Math.floor(Math.random()*2);for(var j=0;j<c;j++)fq.push(2+Math.random()*7)}
+ fq.sort(function(a,b){return a-b});fq.t=0;
+ if(G.a===1){banner("مرحله "+fa(G.s))}else banner("حمله "+fa(G.a));
+ state="play";$("ov").classList.remove("on");}
+function banner(t){var b=$("ban");b.textContent=t;b.classList.add("on");setTimeout(function(){b.classList.remove("on")},1400)}
+function spawn(type){var m=TY[type],a=Math.random()*6.283,R=Math.hypot(HW(),HH())+16;
+ var hp=CFG.enemy.hp*m.hp*Math.pow(CFG.enemy.hpGrow,G.s-1)*(1+CFG.enemy.hpPerWave*(G.a-1));
+ E.push({x:Math.cos(a)*R,y:Math.sin(a)*R,hp:hp,max:hp,atk:CFG.enemy.atk*m.atk*Math.pow(CFG.enemy.atkGrow,G.s-1),m:m,r:m.r,cd:.5,fl:0,hit:0,face:1})}
+function spawnFodder(){var a=Math.random()*6.283,R=Math.hypot(HW(),HH())+10;F.push({x:Math.cos(a)*R,y:Math.sin(a)*R,e:["🌾","🥬","🌿"][Math.floor(Math.random()*3)]})}
+/* ───── کمکی‌ها ───── */
+function fodderVal(){return Math.round(CFG.fodderPts*(1+CFG.fodderPerStage*(G.s-1)))}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function nearest(p,rng){var b=null,bd=rng||1e9;for(var i=0;i<E.length;i++){var d=dist(p,E[i])-E[i].r;if(d<bd){bd=d;b=E[i]}}return b}
+function fl(x,y,t,c){FL.push({x:x,y:y,t:0,s:t,c:c})}
+function hurt(e,d,c){e.hp-=d;e.fl=.12;fl(e.x,e.y-e.r,fa(d),c||"#fff")}
+function killPts(e){return Math.round(CFG.killPts*(1+CFG.killPtsPerStage*(G.s-1))*e.m.pt)}
+/* ───── به‌روزرسانی ───── */
+function update(dt){
+ var st=S(),d;
+ var tvx=0,tvy=0;if(joy){var jx=joy.cx-joy.ox,jy=joy.cy-joy.oy,jl=Math.hypot(jx,jy);if(jl>5){var str=Math.min(1,(jl-5)/45);tvx=jx/jl*str*CFG.dog.speed;tvy=jy/jl*str*CFG.dog.speed}}
+ var ac=Math.min(1,dt*9);dog.vx+=(tvx-dog.vx)*ac;dog.vy+=(tvy-dog.vy)*ac;dog.x+=dog.vx*dt;dog.y+=dog.vy*dt;if(Math.abs(dog.vx)>8)dog.face=dog.vx>0?1:-1;dog.moving=Math.hypot(dog.vx,dog.vy)>20;dog.sick=Math.max(0,(dog.sick||0)-dt);
+ dog.x=Math.max(-HW()+12,Math.min(HW()-12,dog.x));dog.y=Math.max(-HH()+30,Math.min(HH()-12,dog.y));
+ dog.fl=Math.max(0,dog.fl-dt);
+ // spawn
+ if(sp.q.length){sp.t-=dt;if(sp.t<=0){spawn(sp.q.shift());sp.t=sp.gap*(.6+Math.random()*.8)}}
+ fq.t+=dt;while(fq.length&&fq[0]<=fq.t){fq.shift();spawnFodder()}
+ // sheep
+ SH.forEach(function(s){s.t-=dt;if(s.t<=0){var a=Math.random()*6.28,r=Math.random()*28;s.tx=Math.cos(a)*r;s.ty=Math.sin(a)*r;s.t=1.5+Math.random()*2}
+  s.x+=(s.tx-s.x)*dt*.8;s.y+=(s.ty-s.y)*dt*.8;s.hop=Math.max(0,s.hop-dt)});
+ // fodder
+ for(var i=F.length-1;i>=0;i--){var f=F[i],l2=Math.hypot(f.x,f.y);f.x-=f.x/l2*36*dt;f.y-=f.y/l2*36*dt;
+  var eater=null;if(dist(f,dog)<dog.r+9)eater=dog;else for(var hh=0;hh<HP.length;hh++)if(dist(f,HP[hh])<17){eater=HP[hh];break}
+  if(eater){var loss=Math.round(fodderVal()*CFG.fodderPenaltyMul),hl=.6+st.max*CFG.fodderHp,lost=Math.min(G.pts,loss);dog.hp-=hl;G.pts-=lost;dog.sick=1.4;shake=.25;fl(f.x,f.y-12,"🤢 -"+fa(lost)+" ⭐","#9dff7a");fl(f.x,f.y+4,"-"+fa1(hl)+" ❤️","#ff6a5a");F.splice(i,1);continue}
+  if(l2<32){qAdd("fodder_delivered",1);var v=fodderVal();G.pts+=v;G.tot+=v;fl(f.x,f.y,"+"+fa(v),"#ffd34d");SH.forEach(function(s){s.hop=.5});F.splice(i,1)}}
+ // enemies
+ for(var k=E.length-1;k>=0;k--){var e=E[k];e.fl=Math.max(0,e.fl-dt);e.hit=Math.max(0,e.hit-dt);e.cd-=dt;
+  if(e.hp<=0){var p=killPts(e);G.pts+=p;G.tot+=p;G.kills++;qAdd("kills",1);fl(e.x,e.y-8,"+"+fa(p),"#ffd34d");E.splice(k,1);continue}
+  var dd=dist(e,dog),aggro=dd<60,tg=aggro?dog:{x:0,y:0},dx2=tg.x-e.x,dy2=tg.y-e.y,l3=Math.hypot(dx2,dy2)||1;
+  var atF=!aggro&&Math.hypot(e.x,e.y)<42+e.r,touch=dd<dog.r+e.r;
+  if(touch){if(e.cd<=0){var dm=e.atk*10/(10+st.def);dog.hp-=dm;dog.fl=.15;shake=.15;fl(dog.x,dog.y-14,"-"+(Math.round(dm*10)/10).toString().replace(/\d/g,function(c){return"۰۱۲۳۴۵۶۷۸۹"[c]}),"#ff6a5a");e.cd=1}}
+  else if(atF){if(e.cd<=0){var dm2=e.atk*10/(10+st.def)*1.4*(1-.15*G.cd.shield);dog.hp-=dm2;shake=.1;fl(e.x*.6,e.y*.6,"🐑💢","#fff");SH.forEach(function(s){s.hop=.3});e.cd=1.2}}
+  else{var sp2=e.m.sp*CFG.enemy.speed*Math.pow(CFG.enemy.spdGrow,G.s-1);e.x+=dx2/l3*sp2*dt;e.y+=dy2/l3*sp2*dt;e.face=dx2>0?1:-1}}
+ // dog bite
+ dog.cd-=dt;if(dog.cd<=0){var t=nearest(dog,dog.r+22);if(t){hurt(t,st.atk,"#fff");dog.cd=1/st.aspd;dog.bite=.1}}
+ // helpers
+ while(HP.length<G.cd.pack)HP.push({x:dog.x,y:dog.y,cd:0,face:1});
+ HP.forEach(function(h,i){var t=nearest(h,150),tx,ty;if(t){tx=t.x;ty=t.y}else{var a=i*2.1+orbA*.3;tx=dog.x+Math.cos(a)*28;ty=dog.y+Math.sin(a)*28}
+  var dx=tx-h.x,dy=ty-h.y,l=Math.hypot(dx,dy);var hv=l>3?150:0,ka=Math.min(1,dt*8);h.vx=(h.vx||0)+((l>0?dx/l*hv:0)-(h.vx||0))*ka;h.vy=(h.vy||0)+((l>0?dy/l*hv:0)-(h.vy||0))*ka;h.x+=h.vx*dt;h.y+=h.vy*dt;if(Math.abs(h.vx)>6)h.face=h.vx>0?1:-1;
+  h.cd-=dt;if(h.cd<=0){var q=nearest(h,18);if(q){var pc=cs("pack");hurt(q,pc.dmg,"#cfe");h.cd=pc.iv}}});
+ // fire orbs
+ var fc=G.cd.fire?cs("fire"):null;orbA+=dt*(fc?fc.sp:2.6);if(fc){var n=fc.n;for(var o=0;o<n;o++){var a=orbA+o*6.283/n,ox=dog.x+Math.cos(a)*36,oy=dog.y+Math.sin(a)*36;
+  E.forEach(function(e){if(e.hit<=0&&Math.hypot(e.x-ox,e.y-oy)<e.r+8){hurt(e,fc.dmg,"#ff9a3c");e.hit=fc.iv}})}}
+ // lightning
+ if(G.cd.bolt){boltT-=dt;if(boltT<=0&&E.length){var bc=cs("bolt");boltT=bc.iv;var c=bc.n,pool=E.slice().sort(function(){return Math.random()-.5}).slice(0,c);
+  pool.forEach(function(e){BO.push({x:e.x,y:e.y,t:.25});hurt(e,bc.dmg,"#8fd3ff")})}}
+ // wool
+ if(G.cd.wool){woolT-=dt;if(woolT<=0&&E.length){var wc=cs("wool");woolT=wc.iv;var sh=wc.n,t2=nearest({x:0,y:0});
+  for(var w=0;w<sh;w++){var s=SH[w],a2=Math.atan2(t2.y-s.y,t2.x-s.x)+(Math.random()-.5)*.25;PR.push({x:s.x,y:s.y,vx:Math.cos(a2)*170,vy:Math.sin(a2)*170,t:2,d:wc.dmg})}}}
+ for(var m=PR.length-1;m>=0;m--){var pr=PR[m];pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;pr.t-=dt;var hitE=null;
+  for(var q2=0;q2<E.length;q2++)if(Math.hypot(E[q2].x-pr.x,E[q2].y-pr.y)<E[q2].r+5){hitE=E[q2];break}
+  if(hitE){hurt(hitE,pr.d,"#fff");PR.splice(m,1)}else if(pr.t<=0)PR.splice(m,1)}
+ BO=BO.filter(function(b){b.t-=dt;return b.t>0});
+ FL.forEach(function(f){f.t+=dt});FL=FL.filter(function(f){return f.t<.9});
+ shake=Math.max(0,shake-dt);
+ // end conditions
+ if(dog.hp<=0){dog.hp=0;gameOver();return}
+ if(!sp.q.length&&!E.length){endT+=dt;if(endT>.9){endT=0;betweenAttacks()}}else endT=0;
+ hud();
+}
+/* ───── رابط ───── */
+function hud(){var st=S();$("hp").style.width=Math.max(0,dog.hp/st.max*100)+"%";$("hpt").textContent=fa(Math.ceil(dog.hp))+" / "+fa(st.max);
+ $("stg").textContent="مرحله "+fa(G.s)+" · حمله "+fa(G.a)+"/"+fa(CFG.attacksPerStage);$("pts").textContent="⭐ "+fa(G.pts);panel(st);setSx()}
+function es(m){return{hp:CFG.enemy.hp*m.hp*Math.pow(CFG.enemy.hpGrow,G.s-1)*(1+CFG.enemy.hpPerWave*(G.a-1)),atk:CFG.enemy.atk*m.atk*Math.pow(CFG.enemy.atkGrow,G.s-1)}}
+var lastP="";
+function panel(st){var a=["<b>🐕 سگ</b> ❤️"+fa1(dog.hp)+"/"+fa1(st.max)+" ⚔️"+fa1(st.atk)+" 🛡"+fa1(st.def)+" ⚡"+fa1(st.aspd)];
+ Object.keys(TY).forEach(function(k){var m=TY[k],x=es(m);a.push(m.e+" ❤️"+fa(x.hp)+" ⚔️"+fa1(x.atk))});
+ var cc=Object.keys(G.cd).filter(function(k){return G.cd[k]}).map(function(k){return CARDS[k].ic+fa(G.cd[k])}).join(" ");if(cc)a.push("🃏 "+cc);
+ var h=a.join("<br>");if(h!==lastP){$("sp").innerHTML=h;lastP=h}}
+function pauseGame(q){if(state!=="play")return;joy=null;state="pause";
+ $("ov").innerHTML=q?"<h1>🚪 خروج از بازی؟</h1><p>رکورد فعلی ذخیره می‌شود.</p><button class='btn dg' id='quit'>بله، خروج</button><button class='btn' id='resume'>ادامه بازی ▶</button>":"<h1>⏸ توقف</h1><p>مرحله "+fa(G.s)+" · حمله "+fa(G.a)+" · ⭐ "+fa(G.pts)+"</p><button class='btn' id='resume'>ادامه ▶</button><button class='btn dg' id='quit'>خروج از بازی</button>";
+ $("ov").classList.add("on")}
+function quitGame(){if(G&&G.tot>0)saveRec({s:G.s,a:G.a,t:G.tot,k:((G.s-1)*CFG.attacksPerStage+G.a)*1e6+G.tot});
+ state="start";newGame();$("sp").innerHTML="";lastP="";$("stg").textContent="";$("pts").textContent="";$("hp").style.width="100%";$("hpt").textContent="";startScreen();$("ov").classList.add("on")}
+$("pz").onclick=function(){pauseGame(false)};$("qt").onclick=function(){pauseGame(true)};
+document.addEventListener("visibilitychange",function(){if(document.hidden)pauseGame(false)});
+var picked=null,offer=[],free=false;
+function ccost(k){return Math.round((CARDS[k].base||CFG.cardBase)*Math.pow(CFG.cardGrow,G.cd[k]))}
+function betweenAttacks(){state="between";G.buys=0;if(G.spd>0){G.spd--;if(!G.spd)GS=1}var st=S();dog.hp=Math.min(st.max,dog.hp+st.max*CFG.healAfterAttack);E=[];F=[];PR=[];
+ var it=Math.min(CFG.interestCap,Math.round(G.pts*CFG.interest));G.pts+=it;G.intr=it;
+ free=(G.s===1&&G.a===1);picked=null;offer=free?Object.keys(CARDS).sort(function(){return Math.random()-.5}).slice(0,3):[];renderBetween()}
+function renderBetween(){var st=S(),nx=Math.min(CFG.interestCap,Math.round(G.pts*CFG.interest));
+ var h="<h1>🌟 حمله "+fa(G.a)+" تمام شد</h1><p>⭐ امتیاز: <b style='color:var(--gold)'>"+fa(G.pts)+"</b>"+(G.intr?" · سود پس‌انداز +"+fa(G.intr):"")+"<br>💰 اگر خرج نکنی، حمله بعد "+fa(nx)+" امتیاز سود می‌گیری<br>🛒 خرید مجاز در این استراحت: "+fa(Math.max(0,CFG.buysPerBreak-G.buys))+" از "+fa(CFG.buysPerBreak)+"</p>";
+ if(free){h+="<h2>🎁 هدیه مرحله اول: یک کارت رایگان انتخاب کن</h2><div class='row'>"+offer.map(function(k){var c=CARDS[k];
+  return"<button class='cd"+(picked===k?" sel":"")+"' data-k='"+k+"'><div class='ic'>"+c.ic+"</div><b>"+c.n+"</b><i>"+(G.cd[k]?"سطح "+fa(G.cd[k])+" ← "+fa(G.cd[k]+1):"جدید!")+"</i><span>"+c.d(G.cd[k]+1)+"</span></button>"}).join("")+"</div>"}
+ else{h+="<h2>🃏 کارت‌ها (گران ولی قدرتمند)</h2>"+Object.keys(CARDS).map(function(k){var c=CARDS[k],l=G.cd[k],p=ccost(k),mx=l>=CFG.cardMax;
+  var r="<div class='st'><div style='font-size:28px'>"+c.ic+"</div><div class='n'>"+c.n+" · "+(l?"سطح "+fa(l):"قفل")+"<small>"+(mx?"حداکثر سطح":c.d(l+1))+"</small></div><button data-c='"+k+"' "+(mx||G.pts<p?"disabled":"")+">"+(mx?"✔":"⭐ "+fa(p))+"</button></div>";
+  if(l&&k!=="shield"){var u=G.up[k];r+="<div class='st' style='margin-top:-4px;background:#22301a'>"+["d","s"].map(function(t){var lv=u[t],cm=ucost(t,lv),m2=lv>=8;return"<div class='n'>"+(t==="d"?"⚔️ آسیب":"⚡ سرعت")+"<small>سطح "+fa(lv)+"</small></div><button data-u='"+k+":"+t+"' "+(m2||G.pts<cm?"disabled":"")+">"+(m2?"✔":"⭐ "+fa(cm))+"</button>"}).join("")+"</div>"}
+  return r}).join("")}
+ h+="<h2>⚙️ توانایی‌های سگ <small style='opacity:.7'>(فقط روی خود سگ اثر دارد، نه کارت‌ها)</small></h2>";
+ ["hp","def","atk","spd"].forEach(function(k){var c=cost(k);h+="<div class='st'><div class='n'>"+STN[k][0]+" "+STN[k][1]+" · سطح "+fa(G.lv[k])+"<small>فعلی: "+fa1({hp:st.max,def:st.def,atk:st.atk,spd:st.aspd}[k])+"</small></div><button data-s='"+k+"' "+(G.pts<c?"disabled":"")+">⭐ "+fa(c)+"</button></div>"});
+ if(G.buys>=CFG.buysPerBreak)h=h.replace(/<button data-([csu])=/g,"<button disabled data-$1=");
+ h+="<button class='btn' id='go' "+(free&&!picked?"disabled":"")+">حمله بعدی ▶</button>";
+ var sc=$("ov").scrollTop;$("ov").innerHTML=h;$("ov").classList.add("on");$("ov").scrollTop=sc;hud()}
+$("ov").addEventListener("click",function(ev){var t=ev.target.closest("button");if(!t)return;
+ if(t.dataset.k){picked=t.dataset.k;renderBetween()}
+ else if(t.dataset.c){var k=t.dataset.c,c=ccost(k);if(G.pts>=c&&G.cd[k]<CFG.cardMax&&G.buys<CFG.buysPerBreak){G.pts-=c;G.cd[k]++;G.buys++;G.intr=0;renderBetween()}}
+ else if(t.dataset.u){var pr=t.dataset.u.split(":"),k3=pr[0],t3=pr[1],lv3=G.up[k3][t3],c3=ucost(t3,lv3);if(G.cd[k3]&&lv3<8&&G.pts>=c3&&G.buys<CFG.buysPerBreak){G.pts-=c3;G.up[k3][t3]++;G.buys++;G.intr=0;renderBetween()}}
+ else if(t.dataset.s){var k2=t.dataset.s,c2=cost(k2);if(G.pts>=c2&&G.buys<CFG.buysPerBreak){G.pts-=c2;G.lv[k2]++;G.buys++;G.intr=0;if(k2==="hp")dog.hp+=CFG.perLvl.hp;renderBetween()}}
+ else if(t.id==="go"){if(free&&picked)G.cd[picked]++;beginAttack()}
+ else if(t.id==="start"){newGame();applyBonus();beginAttack()}
+ else if(t.id==="quests"){showQuests()}
+ else if(t.id==="adspd"){showAd(function(){G.spd=CFG.speedAdAttacks;GS=2;setSx();state="play";$("ov").classList.remove("on")})}
+ else if(t.dataset.q){claimQ(Number(t.dataset.q))}
+ else if(t.id==="shop"){showShop()}
+ else if(t.id==="back"){startScreen()}
+ else if(t.dataset.b){buyCard(t.dataset.b)}
+ else if(t.id==="resume"){state="play";$("ov").classList.remove("on")}
+ else if(t.id==="quit"){quitGame()}
+});
+/* ───── اهداف روزانه، سرعت با تبلیغ ───── */
+var GS=1,QD=null,QS={date:"",p:{},c:{}};
+function lsGet(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function localQuests(){var off=210,d=new Date(Date.now()+off*60000),k=["sun","mon","tue","wed","thu","fri","sat"][d.getUTCDay()];
+ var P=function(n){return{type:"points",amount:n}},C=function(c){return{type:"card_level",card:c}};
+ var T={sat:[30,5,2,P(80)],sun:[40,6,2,P(100)],mon:[35,5,3,C("fire")],tue:[45,6,3,P(120)],wed:[40,7,3,C("wool")],thu:[50,7,4,P(150)],fri:[60,8,4,C("bolt")]}[k];
+ var nx=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1)-off*60000);
+ return{date:d.toISOString().slice(0,10),day:k,resetsAt:nx.toISOString(),src:"local",quests:[
+  {id:k+"-kills",type:"kills",target:T[0],reward:P(T[0]*2)},{id:k+"-fodder",type:"fodder_delivered",target:T[1],reward:P(T[1]*10)},{id:k+"-stage",type:"reach_stage",target:T[2],reward:T[3]}]}}
+function qSync(){var s=lsGet("shep_q",null);QS=(s&&s.date===QD.date)?s:{date:QD.date,p:{},c:{}};lsSet("shep_q",QS)}
+function qSave(){lsSet("shep_q",QS)}
+function qAdd(t,n){if(!QD)return;QD.quests.forEach(function(q){if(q.type===t)QS.p[q.id]=(QS.p[q.id]||0)+n});qSave()}
+function qMax(t,v){if(!QD)return;QD.quests.forEach(function(q){if(q.type===t)QS.p[q.id]=Math.max(QS.p[q.id]||0,v)});qSave()}
+function qLoad(){return new Promise(function(res){var ok=false;function fin(d){if(ok)return;ok=true;if(!d||!d.quests||!d.date)d=localQuests();else d.src="server";QD=d;qSync();res(d)}
+ try{var ac=new AbortController();setTimeout(function(){ac.abort()},4000);fetch(CFG.api+"/api/quests/today",{signal:ac.signal}).then(function(r){return r.json()}).then(fin).catch(function(){fin(null)})}catch(e){fin(null)}})}
+QD=localQuests();qSync();
+function qTitle(q){var n=fa(q.target);return q.type==="kills"?"شکار "+n+" شکارچی":q.type==="fodder_delivered"?"رساندن "+n+" علوفه به گله":q.type==="reach_stage"?"رسیدن به مرحله "+n:(q.title||q.type)}
+function qReward(r){r=r||{};return r.type==="points"?"⭐ "+fa(r.amount)+" امتیاز شروع بازی":r.type==="card_level"?((CARDS[r.card]?CARDS[r.card].ic+" ":"")+"+۱ سطح کارت در شروع بازی"):"🎁 جایزه"}
+function showQuests(){$("ov").innerHTML="<h1>🎯 اهداف امروز</h1><p>در حال دریافت…</p>";$("ov").classList.add("on");
+ qLoad().then(function(d){var ms=Math.max(0,new Date(d.resetsAt)-Date.now()),hh=Math.floor(ms/36e5),mm=Math.floor(ms%36e5/6e4),b=lsGet("shep_bonus",null);
+  $("ov").innerHTML="<h1>🎯 اهداف امروز</h1><p>"+(d.src==="server"?"🌐 همگام با سرور":"📴 آفلاین (اهداف داخلی)")+" · ریست تا "+fa(hh)+" ساعت و "+fa(mm)+" دقیقه"+(b&&(b.pts||Object.keys(b.cards||{}).length)?"<br>🎁 جایزه‌های دریافت‌شده در شروع بازی بعدی اعمال می‌شوند":"")+"</p>"+
+  d.quests.map(function(q,i){var p=Math.min(q.target,QS.p[q.id]||0),done=p>=q.target,cl=QS.c[q.id];
+   return"<div class='st' style='flex-direction:column;align-items:stretch;gap:6px'><div style='display:flex;gap:8px;align-items:center'><div class='n'>"+qTitle(q)+"<small>"+qReward(q.reward)+"</small></div><button data-q='"+i+"' "+(done&&!cl?"":"disabled")+">"+(cl?"✔ دریافت شد":"دریافت")+"</button></div><div style='height:8px;background:#0e170a;border-radius:6px;overflow:hidden'><div style='height:100%;width:"+(p/q.target*100)+"%;background:#7bd35a'></div></div><small style='opacity:.7'>"+fa(p)+" / "+fa(q.target)+"</small></div>"}).join("")+
+  "<button class='btn' id='back'>بازگشت</button>"})}
+function claimQ(i){var q=QD&&QD.quests[i];if(!q||QS.c[q.id]||(QS.p[q.id]||0)<q.target)return;var b=lsGet("shep_bonus",null)||{pts:0,cards:{}},r=q.reward||{};
+ if(r.type==="points")b.pts=Math.min(CFG.bonusCap,(b.pts||0)+(r.amount||0));else if(r.type==="card_level"&&CARDS[r.card]){b.cards=b.cards||{};b.cards[r.card]=(b.cards[r.card]||0)+1}
+ lsSet("shep_bonus",b);QS.c[q.id]=1;qSave();showQuests()}
+function applyBonus(){var b=lsGet("shep_bonus",null);if(!b)return;G.pts+=b.pts||0;Object.keys(b.cards||{}).forEach(function(k){if(G.cd[k]!=null)G.cd[k]=Math.min(CFG.cardMax,G.cd[k]+b.cards[k])});lsSet("shep_bonus",null)}
+function showAd(done){/* TODO: جایگزین با SDK تبلیغات */state="ad";var n=5;$("ov").innerHTML="<h1>📺 تبلیغ آزمایشی</h1><p id='adn'>"+fa(n)+"</p><p>تبلیغ واقعی بعد از اتصال به شبکه‌ی تبلیغاتی پخش می‌شود</p>";$("ov").classList.add("on");
+ var iv=setInterval(function(){n--;if(n<=0){clearInterval(iv);done()}else $("adn").textContent=fa(n)},1000)}
+function setSx(){$("sx").textContent=(G&&G.spd>0)?fa(GS)+"×":"⏩"}
+$("sx").onclick=function(){if(state!=="play")return;joy=null;if(G.spd>0){GS=GS%3+1;setSx();return}
+ state="pause";$("ov").innerHTML="<h1>⏩ سرعت بیشتر</h1><p>با دیدن یک تبلیغ، تا "+fa(CFG.speedAdAttacks)+" حمله می‌توانی سرعت بازی را ۲ یا ۳ برابر کنی.<br>دشمن‌ها هم همان‌قدر سریع‌تر می‌شوند، پس چالش همان می‌ماند.</p><button class='btn' id='adspd'>📺 دیدن تبلیغ</button><button class='btn dg' id='resume'>بعداً</button>";$("ov").classList.add("on")};
+qLoad();
+var CV="داخلی";
+function num(v,d){v=Number(v);return isFinite(v)&&v>0?v:d}
+function applyServer(j){var c=j&&j.config;if(!c)return;var e=c.economy||{};
+ CFG.killPts=num(e.killPoints,CFG.killPts);CFG.fodderPts=num(e.fodderPoints,CFG.fodderPts);CFG.interest=num(e.interestRate,CFG.interest);CFG.interestCap=num(e.interestCap,CFG.interestCap);CFG.healAfterAttack=num(e.healAfterAttack,CFG.healAfterAttack);
+ Object.keys(c.cards||{}).forEach(function(k){var x=c.cards[k];if(!CARDS[k]||!x)return;CARDS[k].base=num(x.baseCost,0)||undefined;if(CB[k]){CB[k].d=num(x.damage,CB[k].d);CB[k].i=num(x.interval,CB[k].i)}if(x.icon)CARDS[k].ic=String(x.icon).slice(0,4);if(x.name)CARDS[k].n=String(x.name).slice(0,30)});
+ Object.keys(c.enemies||{}).forEach(function(k){var x=c.enemies[k],m=TY[k];if(!m||!x)return;m.hp=num(x.hp,m.hp*CFG.enemy.hp)/CFG.enemy.hp;m.atk=num(x.atk,m.atk*CFG.enemy.atk)/CFG.enemy.atk;m.sp=num(x.speed,m.sp);m.r=num(x.radius,m.r);m.pt=num(x.points,m.pt);if(x.icon)m.e=String(x.icon).slice(0,4)});
+ CV="سرور v"+j.version}
+function loadServerCfg(){try{var ac=new AbortController();setTimeout(function(){ac.abort()},4000);
+ fetch(CFG.api+"/api/config",{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){applyServer(j);if(state==="start"&&$("start"))startScreen()}).catch(function(){})}catch(e){}}
+loadServerCfg();
+function gameOver(){state="over";var a=saveRec({s:G.s,a:G.a,t:G.tot,k:((G.s-1)*CFG.attacksPerStage+G.a)*1e6+G.tot});
+ $("ov").innerHTML="<h1>🐺 گله خورده شد!</h1><p>گرگ‌ها به گوسفندان رسیدند و سگ گله‌بان از پا افتاد.</p><div class='row'><div class='pill'>مرحله "+fa(G.s)+"</div><div class='pill'>حمله "+fa(G.a)+"</div><div class='pill'>⭐ "+fa(G.tot)+" امتیاز</div><div class='pill'>☠️ "+fa(G.kills)+" شکار</div></div>"+recHtml(a)+"<button class='btn' id='start'>بازی دوباره</button>";
+ $("ov").classList.add("on")}
+function startScreen(){$("ov").innerHTML="<h1>🐕 سگ گله‌بان</h1><p>انگشتت را بکش؛ سگ روان به همان جهت می‌رود.<br>شکارچی‌ها را شکار کن، اما بگذار علوفه‌ها به گله برسند.<br>⚠️ به علوفه دست نزن! خوردنش از جان و امتیاز کم می‌کند.<br>🌾 علوفه باید به گله برسد · ⭐ با امتیاز کارت‌های گران بخر یا پس‌انداز کن</p>"+"<p style='font-size:12px;opacity:.6'>تنظیمات بازی: "+CV+"</p>"+recHtml(recs())+"<button class='btn' id='start'>شروع</button><button class='btn' id='shop' style='background:linear-gradient(#9be37a,#5ebd3c);box-shadow:0 5px 0 #327a1d;color:#10300a'>🛒 فروشگاه کارت‌ها</button><button class='btn' id='quests' style='background:linear-gradient(#8fd3ff,#4aa3e0);box-shadow:0 5px 0 #26709e;color:#06243a'>🎯 اهداف امروز</button>"}
+function showShop(){var own=owned();$("ov").innerHTML="<h1>🛒 فروشگاه کارت‌ها</h1><p>کارت را یک‌بار بخر؛ از اول هر بازی با سطح ۱ همراهته.<br>سقف خرید: "+fa(own.length)+" از "+fa(CFG.maxPaidCards)+" کارت<br><small style='opacity:.7'>نسخه آزمایشی: پرداخت واقعی بعد از اتصال به درگاه فعال می‌شود</small></p>"+Object.keys(CARDS).map(function(k){var c=CARDS[k],o=own.indexOf(k)>=0;return"<div class='st'><div style='font-size:28px'>"+c.ic+"</div><div class='n'>"+c.n+"<small>"+c.d(1)+"</small></div><button data-b='"+k+"' "+(o||own.length>=CFG.maxPaidCards?"disabled":"")+">"+(o?"✔ خریداری شد":fa(CFG.iap[k])+" تومان")+"</button></div>"}).join("")+"<button class='btn' id='back'>بازگشت</button>";$("ov").classList.add("on")}
+function buyCard(k){/* TODO: جایگزین با SDK پرداخت */var o=owned();if(o.indexOf(k)<0&&o.length<CFG.maxPaidCards){o.push(k);setOwned(o);newGame()}showShop()}
+/* ───── ورودی ───── */
+function pt(ev){var r=cv.getBoundingClientRect();return{x:(ev.clientX-r.left-W/2)/K,y:(ev.clientY-r.top-H/2)/K}}
+var joy=null;
+cv.addEventListener("pointerdown",function(e){joy={ox:e.clientX,oy:e.clientY,cx:e.clientX,cy:e.clientY,id:e.pointerId};cv.setPointerCapture&&cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",function(e){if(joy&&e.pointerId===joy.id){joy.cx=e.clientX;joy.cy=e.clientY;var dx=joy.cx-joy.ox,dy=joy.cy-joy.oy,l=Math.hypot(dx,dy);if(l>60){joy.ox+=dx/l*(l-60);joy.oy+=dy/l*(l-60)}}});
+["pointerup","pointercancel"].forEach(function(n){cv.addEventListener(n,function(){joy=null})});
+/* ───── رسم ───── */
+var EF="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+function em(ch,x,y,s,flip,alpha){g.save();g.translate(x,y);if(flip)g.scale(-1,1);g.font=s+"px "+EF;g.textAlign="center";g.textBaseline="middle";if(alpha!=null)g.globalAlpha=alpha;g.fillText(ch,0,0);g.restore()}
+function shadow(x,y,r){g.fillStyle="rgba(0,0,0,.22)";g.beginPath();g.ellipse(x,y+r*.7,r,r*.38,0,0,7);g.fill()}
+function draw(t){
+ g.setTransform(1,0,0,1,0,0);g.drawImage(bg,0,0);
+ var sx=shake>0?(Math.random()-.5)*4:0,sy=shake>0?(Math.random()-.5)*4:0;
+ g.setTransform(K*D,0,0,K*D,W*D/2+sx,H*D/2+sy);
+ // pen
+ g.strokeStyle="rgba(120,80,40,.55)";g.lineWidth=3;g.setLineDash([5,5]);g.beginPath();g.arc(0,0,46,0,7);g.stroke();g.setLineDash([]);
+ g.fillStyle="rgba(255,240,170,.18)";g.beginPath();g.arc(0,0,46,0,7);g.fill();
+ if(G&&G.cd.shield){var pu=.5+.5*Math.sin(t*3);g.fillStyle="rgba(120,200,255,"+(.12+.05*pu)+")";g.strokeStyle="rgba(160,220,255,.7)";g.lineWidth=2;g.beginPath();g.arc(0,0,52,0,7);g.fill();g.stroke()}
+ if(!G)return;
+ F.forEach(function(f){var pu=.5+.5*Math.sin(t*7);g.strokeStyle="rgba(255,70,50,"+(.5+.4*pu)+")";g.lineWidth=2;g.setLineDash([3,3]);g.beginPath();g.arc(f.x,f.y,15,0,7);g.stroke();g.setLineDash([]);shadow(f.x,f.y,8);em(f.e,f.x,f.y+Math.sin(t*6+f.x)*1.5,20);em("⚠️",f.x+11,f.y-14,10)});
+ SH.forEach(function(s){shadow(s.x,s.y,9);em("🐑",s.x,s.y-(s.hop>0?Math.abs(Math.sin(s.hop*20))*5:0),21,s.tx>s.x)});
+ E.slice().sort(function(a,b){return a.y-b.y}).forEach(function(e){shadow(e.x,e.y,e.r);em(e.m.e,e.x,e.y+Math.sin(t*10+e.x)*1,e.r*2.3,e.face>0,e.fl>0?.55:1);
+  if(e.hp<e.max){g.fillStyle="rgba(0,0,0,.5)";g.fillRect(e.x-10,e.y-e.r-9,20,3);g.fillStyle="#ff5a4d";g.fillRect(e.x-10,e.y-e.r-9,20*Math.max(0,e.hp/e.max),3)}});
+ HP.forEach(function(h){shadow(h.x,h.y,8);em("🐕",h.x,h.y,19,h.face>0,.9)});
+ shadow(dog.x,dog.y,11);if(dog.sick>0){g.fillStyle="rgba(120,255,90,.35)";g.beginPath();g.arc(dog.x,dog.y,19,0,7);g.fill()}
+ em("🐕",dog.x,dog.y+Math.sin(t*14)*(dog.moving?1.5:.4),26,dog.face>0,dog.fl>0?.5:1);if(dog.sick>0)em("🤢",dog.x,dog.y-24-Math.sin(t*10)*2,16);
+ if(G.cd.fire){var n=G.cd.fire+1;for(var o=0;o<n;o++){var a=orbA+o*6.283/n;em("🔥",dog.x+Math.cos(a)*36,dog.y+Math.sin(a)*36,16)}}
+ PR.forEach(function(p){em("🧶",p.x,p.y,11)});
+ BO.forEach(function(b){g.strokeStyle="rgba(180,230,255,"+b.t*4+")";g.lineWidth=2.5;g.beginPath();var x=b.x,y=-HH()-10;g.moveTo(x,y);var seg=8;for(var i=1;i<=seg;i++){g.lineTo(x+(Math.random()-.5)*14,y+(b.y-y)*i/seg)}g.stroke();em("⚡",b.x,b.y,22)});
+ g.textAlign="center";g.textBaseline="middle";
+ FL.forEach(function(f){g.globalAlpha=1-f.t/.9;g.fillStyle=f.c;g.strokeStyle="rgba(0,0,0,.6)";g.lineWidth=3;g.font="800 12px Vazirmatn,Tahoma,sans-serif";g.strokeText(f.s,f.x,f.y-f.t*26);g.fillText(f.s,f.x,f.y-f.t*26)});g.globalAlpha=1;
+ g.setTransform(D,0,0,D,0,0);if(joy){g.strokeStyle="rgba(255,255,255,.45)";g.lineWidth=2;g.beginPath();g.arc(joy.ox,joy.oy,34,0,7);g.stroke();g.fillStyle="rgba(255,255,255,.4)";g.beginPath();var kx=joy.cx-joy.ox,ky=joy.cy-joy.oy,kl=Math.hypot(kx,ky),kk=kl>34?34/kl:1;g.arc(joy.ox+kx*kk,joy.oy+ky*kk,15,0,7);g.fill()}
+}
+var last=0;
+function loop(ts){requestAnimationFrame(loop);var dt=Math.min(.05,(ts-last)/1000||0);last=ts;for(var z=0;z<GS&&state==="play";z++)update(dt);draw(ts/1000)}
+newGame();startScreen();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
 
