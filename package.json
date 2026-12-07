@@ -1,0 +1,20 @@
+{
+  "name": "shepherd-api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_KEY": {
+        "description": "A long random password (24+ characters) for the admin panel. Save it somewhere safe."
+      }
+    }
+  }
+}
