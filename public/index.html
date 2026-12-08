@@ -52,7 +52,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <body>
 <canvas id="c"></canvas>
 <div id="hud"><div class="pill" id="stg"></div><div id="hpw"><div id="hp"></div><div id="hpt"></div></div><div class="pill" id="pts"></div></div>
-<div id="sp"></div><div id="ctl"><button id="pz" title="توقف">⏸</button><button id="qt" title="خروج">🚪</button><button id="sx" title="سرعت">⏩</button><button id="dx" title="دو برابر">✨</button></div>
+<div id="sp"></div><div id="ctl"><button id="pz" title="توقف">⏸</button><button id="qt" title="خروج">🚪</button><button id="sx" title="سرعت">⏩</button></div>
 <div id="ban"></div><div id="enw"><div id="enb"></div><span id="enl"></span></div>
 <div class="ov on" id="ov"></div>
 <script>
@@ -113,7 +113,7 @@ function cost(k){return Math.round(CFG.costBase[k]*Math.pow(CFG.costGrow,G.lv[k]
 function pickType0(w){var r=Math.random();if(w<=3)return"fox";if(w<=6)return r<.5?"fox":"wolf";if(w<=9)return r<.7?"wolf":"bear";return r<.35?"bear":"wolf"}
 function pickType(w){var r=Math.random(),b=Math.min(.6,.04*(G.s-1));if(w<=2)return r<b?"wolf":"fox";if(w<=5)return r<.5?"fox":"wolf";if(w<=8)return r<.25+b?"bear":"wolf";return r<.45+b?"bear":"wolf"}
 function beginAttack(){G.a++;if(G.a>CFG.attacksPerStage){G.a=1;G.s++}
- qMax("reach_stage",G.s);G.ak=0;G.af=0;dog.en=100;G.dbl=false;$("dx").className="";var n=4+Math.floor((G.s-1)*1.5)+Math.floor(G.a*.8);sp={q:[],t:1.5,gap:7.5/n};for(var i=0;i<n;i++)sp.q.push(pickType(G.a));
+ qMax("reach_stage",G.s);G.ak=0;G.af=0;dog.en=100;var n=4+Math.floor((G.s-1)*1.5)+Math.floor(G.a*.8);sp={q:[],t:1.5,gap:7.5/n};for(var i=0;i<n;i++)sp.q.push(pickType(G.a));
  fq=[];var hpR=dog.hp/S().max,ch=.28+(hpR<.5?.25:0)+(G.a===CFG.attacksPerStage?.2:0);
  if(G.a>1&&Math.random()<ch){var c=2+Math.floor(Math.random()*2);for(var j=0;j<c;j++)fq.push(2+Math.random()*7)}
  fq.sort(function(a,b){return a-b});fq.t=0;
@@ -126,7 +126,7 @@ function spawn(type){var m=TY[type],a=Math.random()*6.283,R=Math.hypot(HW(),HH()
 function spawnFodder(){var a=Math.random()*6.283,R=Math.hypot(HW(),HH())+10;F.push({x:Math.cos(a)*R,y:Math.sin(a)*R,e:["🌾","🥬","🌿"][Math.floor(Math.random()*3)]})}
 /* ───── کمکی‌ها ───── */
 function fodderBase(){return Math.round(CFG.fodderPts*(1+CFG.fodderPerStage*(G.s-1)))}
-function fodderVal(){return fodderBase()*(G.dbl?2:1)}
+function fodderVal(){return fodderBase()*(passOn()?2:1)}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function nearest(p,rng){var b=null,bd=rng||1e9;for(var i=0;i<E.length;i++){var d=dist(p,E[i])-E[i].r;if(d<bd){bd=d;b=E[i]}}return b}
 function fl(x,y,t,c){FL.push({x:x,y:y,t:0,s:t,c:c})}
@@ -192,7 +192,7 @@ function es(m){return{hp:CFG.enemy.hp*m.hp*Math.pow(CFG.enemy.hpGrow,G.s-1)*(1+C
 var lastP="";
 function panel(st){var a=["<b>🐕 سگ</b> ❤️"+fa1(dog.hp)+"/"+fa1(st.max)+" ⚔️"+fa1(st.atk)+" 🛡"+fa1(st.def)+" ⚡"+fa1(st.aspd)];
  Object.keys(TY).forEach(function(k){var m=TY[k],x=es(m);a.push(m.e+" ❤️"+fa(x.hp)+" ⚔️"+fa1(x.atk))});
- var cc=Object.keys(G.cd).filter(function(k){return G.cd[k]}).map(function(k){return CARDS[k].ic+fa(G.cd[k])}).join(" ");if(cc)a.push("🃏 "+cc);if(passOn())a.push("📺 بدون تبلیغ: "+fa(passMin())+" دقیقه");
+ var cc=Object.keys(G.cd).filter(function(k){return G.cd[k]}).map(function(k){return CARDS[k].ic+fa(G.cd[k])}).join(" ");if(cc)a.push("🃏 "+cc);if(passOn())a.push("📺 پاس تبلیغ ✨×۲ · "+fa(passMin())+" دقیقه");
  var h=a.join("<br>");if(h!==lastP){$("sp").innerHTML=h;lastP=h}}
 function pauseGame(q){if(state!=="play")return;joy=null;state="pause";
  $("ov").innerHTML=q?"<h1>🚪 خروج از بازی؟</h1><p>رکورد فعلی ذخیره می‌شود.</p><button class='btn dg' id='quit'>بله، خروج</button><button class='btn' id='resume'>ادامه بازی ▶</button>":"<h1>⏸ توقف</h1><p>مرحله "+fa(G.s)+" · حمله "+fa(G.a)+" · ⭐ "+fa(G.pts)+"</p><button class='btn' id='resume'>ادامه ▶</button><button class='btn dg' id='quit'>خروج از بازی</button>";
@@ -204,9 +204,9 @@ document.addEventListener("visibilitychange",function(){if(document.hidden)pause
 var picked=null,offer=[],free=false;
 function ccost(k){return Math.round((CARDS[k].base||CFG.cardBase)*Math.pow(CFG.cardGrow,G.cd[k]))}
 function betweenAttacks(){state="between";G.bt=CFG.breakSeconds;reportAttack();G.buys=0;var st=S();dog.hp=Math.min(st.max,dog.hp+st.max*CFG.healAfterAttack);E=[];F=[];PR=[];
- var it=Math.min(CFG.interestCap,Math.round(G.pts*CFG.interest));if(G.dbl)it*=2;G.pts+=it;G.intr=it;G.intr0=it;G.dbl=false;$("dx").className="";
+ var it=Math.min(CFG.interestCap,Math.round(G.pts*CFG.interest));if(passOn())it*=2;G.pts+=it;G.intr=it;G.intr0=it;
  free=(G.s===1&&G.a===1);picked=null;offer=free?Object.keys(CARDS).sort(function(){return Math.random()-.5}).slice(0,3):[];renderBetween()}
-function renderBetween(){var st=S(),nx=Math.min(CFG.interestCap,Math.round(G.pts*CFG.interest));
+function renderBetween(){var st=S(),nx=Math.min(CFG.interestCap,Math.round(G.pts*CFG.interest))*(passOn()?2:1);
  var h="<div style='width:100%;max-width:560px;height:10px;background:#0e170a;border-radius:6px;overflow:hidden'><div id='btb' style='height:100%;background:#ffd34d;width:"+(G.bt/CFG.breakSeconds*100)+"%'></div></div><div id='btt' style='font-weight:800;font-size:14px'>⏳ "+fa(Math.ceil(G.bt))+" ثانیه تا حمله‌ی بعد</div><h1>🌟 حمله "+fa(G.a)+" تمام شد</h1><p>⭐ امتیاز: <b style='color:var(--gold)'>"+fa(G.pts)+"</b>"+(G.intr?" · سود پس‌انداز +"+fa(G.intr):"")+"<br>💰 اگر خرج نکنی، حمله بعد "+fa(nx)+" امتیاز سود می‌گیری<br>🛒 خرید مجاز در این استراحت: "+fa(Math.max(0,CFG.buysPerBreak-G.buys))+" از "+fa(CFG.buysPerBreak)+"</p>";
  if(free){h+="<h2>🎁 هدیه مرحله اول: یک کارت رایگان انتخاب کن</h2><div class='row'>"+offer.map(function(k){var c=CARDS[k];
   return"<button class='cd"+(picked===k?" sel":"")+"' data-k='"+k+"'><div class='ic'>"+c.ic+"</div><b>"+c.n+"</b><i>"+(G.cd[k]?"سطح "+fa(G.cd[k])+" ← "+fa(G.cd[k]+1):"جدید!")+"</i><span>"+c.d(G.cd[k]+1)+"</span></button>"}).join("")+"</div>"}
@@ -230,7 +230,6 @@ $("ov").addEventListener("click",function(ev){var t=ev.target.closest("button");
  else if(t.id==="help"){showHelp("menu")}
  else if(t.id==="helpgo"){var ck=$("hoff");if(ck&&ck.checked)lsSet("shep_help_off",true);startRun()}
  else if(t.id==="quests"){showQuests()}
- else if(t.id==="addbl"){needAd(function(){activateDbl();state="play";$("ov").classList.remove("on")})}
  else if(t.id==="adspd"){needAd(function(){GS=2;setSx();state="play";$("ov").classList.remove("on")})}
  else if(t.dataset.q){claimQ(Number(t.dataset.q))}
  else if(t.id==="shop"){refreshMe().then(function(){showShop()})}
@@ -283,10 +282,7 @@ function passMin(){return Math.max(0,Math.ceil((lsGet("shep_adpass",0)-Date.now(
 function needAd(done){if(passOn()){done();return}showAd(function(){lsSet("shep_adpass",Date.now()+CFG.adPassMinutes*60000);done()})}
 function setSx(){$("sx").textContent=passOn()?fa(GS)+"×":"⏩"}
 $("sx").onclick=function(){if(state!=="play")return;joy=null;if(passOn()){GS=GS%3+1;setSx();return}
- state="pause";$("ov").innerHTML="<h1>⏩ سرعت بیشتر</h1><p>با دیدن یک تبلیغ، "+fa(CFG.adPassMinutes)+" دقیقه بدون تبلیغ دیگر از این امکانات استفاده کن:<br>⏩ سرعت ۲× و ۳×<br>✨ دو برابر شدن امتیاز علوفه و سود پایان حمله (دکمه‌ی ✨)<br>💀 احیا بعد از مرگ<br>بعد از آن همه‌چیز عادی می‌شود. تایمر ۹ ثانیه‌ای بین حمله‌ها همیشه فعال می‌ماند.</p><button class='btn' id='adspd'>📺 دیدن تبلیغ</button><button class='btn dg' id='resume'>بعداً</button>";$("ov").classList.add("on")};
-function activateDbl(){G.dbl=true;$("dx").className="on";fl(dog.x,dog.y-22,"✨ ×۲","#ffd34d")}
-$("dx").onclick=function(){if(state!=="play"||G.dbl)return;joy=null;if(passOn()){activateDbl();return}
- state="pause";$("ov").innerHTML="<h1>✨ دو برابر کردن</h1><p>با دیدن یک تبلیغ، در همین حمله امتیاز هر علوفه‌ای که به گله برسد دو برابر می‌شود و سود پس‌اندازِ پایان حمله را هم دو برابر می‌گیری.<br>همچنین "+fa(CFG.adPassMinutes)+" دقیقه بدون تبلیغ دیگر از ⏩ سرعت و 💀 احیا هم استفاده می‌کنی.</p><button class='btn' id='addbl'>📺 دیدن تبلیغ</button><button class='btn dg' id='resume'>بعداً</button>";$("ov").classList.add("on")};
+ state="pause";$("ov").innerHTML="<h1>⏩ سرعت بیشتر</h1><p>با دیدن یک تبلیغ، "+fa(CFG.adPassMinutes)+" دقیقه بدون تبلیغ دیگر از این امکانات استفاده کن:<br>⏩ سرعت ۲× و ۳×<br>✨ امتیاز علوفه و سود پس‌انداز پایان هر حمله خودکار دو برابر می‌شود<br>💀 احیا بعد از مرگ<br>بعد از آن همه‌چیز عادی می‌شود. تایمر ۹ ثانیه‌ای بین حمله‌ها همیشه فعال می‌ماند.</p><button class='btn' id='adspd'>📺 دیدن تبلیغ</button><button class='btn dg' id='resume'>بعداً</button>";$("ov").classList.add("on")};
 qLoad();
 var CV="داخلی";
 function num(v,d){v=Number(v);return isFinite(v)&&v>0?v:d}
@@ -324,7 +320,7 @@ function showHelp(mode){var L=[
  ["⚔️","حمله و مرحله","هر مرحله ۱۰ حمله دارد. با پیشروی، دشمن‌ها بیشتر و قوی‌تر می‌شوند."],
  ["⏳","بین حمله‌ها","فقط ۹ ثانیه وقت داری. در این فرصت سود پس‌انداز می‌گیری (۵٪) و حداکثر ۳ خرید می‌کنی: ارتقای سگ یا کارت‌ها. کارت‌ها گران‌اند؛ می‌توانی چند حمله امتیاز جمع کنی و بعد خرج کنی."],
  ["⚡","انرژی","کارت‌ها (🔥 🧶 ⚡ 🐕) فقط وقتی کار می‌کنند که سگ در حرکت باشد. اگر نوار انرژی صفر شود، کارت‌ها خاموش می‌شوند."],
- ["📺","تبلیغ (اختیاری)","با دیدن یک تبلیغ، "+fa(CFG.adPassMinutes)+" دقیقه بدون تبلیغ دیگر از این‌ها استفاده کن: ⏩ سرعت ۲× و ۳×، ✨ دو برابر شدن امتیاز علوفه و سود پایان همان حمله، 💀 احیا (یک بار در هر بازی). دکمه‌هایشان سمت راست صفحه‌ی بازی است."],
+ ["📺","تبلیغ (اختیاری)","با دیدن یک تبلیغ، "+fa(CFG.adPassMinutes)+" دقیقه بدون تبلیغ دیگر از این‌ها استفاده کن: ⏩ سرعت ۲× و ۳×، ✨ دو برابر شدن خودکار امتیاز علوفه و سود پس‌انداز در همه‌ی حمله‌ها، 💀 احیا (یک بار در هر بازی). برای دیدن تبلیغ، در بازی دکمه‌ی ⏩ سمت راست را بزن."],
  ["🎯","اهداف روزانه","هر روز اهداف تازه داری. جایزه‌ها در شروع بازی بعدی اعمال می‌شوند."],
  ["👤","حساب","با ثبت‌نام، خریدها و رکوردهایت روی سرور می‌مانند و نامت در جدول رکوردها ثبت می‌شود. بدون حساب، رکورد ثبت نمی‌شود."]];
  var h="<h1>📖 راهنمای بازی</h1>"+L.map(function(r){return"<div class='st' style='align-items:flex-start'><div style='font-size:24px'>"+r[0]+"</div><div class='n' style='font-weight:400;line-height:1.8'><b>"+r[1]+"</b><br>"+r[2]+"</div></div>"}).join("");
