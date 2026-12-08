@@ -21,7 +21,11 @@ function init(env) {
       env.DB.prepare("CREATE TABLE IF NOT EXISTS records (user_id INTEGER PRIMARY KEY, stage INTEGER NOT NULL, attack INTEGER NOT NULL, points INTEGER NOT NULL, k INTEGER NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS qprogress (user_id INTEGER NOT NULL, qday TEXT NOT NULL, qid TEXT NOT NULL, value INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, qday, qid))"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, t INTEGER NOT NULL)"),
-      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_records_k ON records(k DESC)")
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_records_k ON records(k DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS progress (user_id INTEGER PRIMARY KEY, maxdiff INTEGER NOT NULL DEFAULT 1)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS runs2 (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, diff INTEGER NOT NULL, started_ms INTEGER NOT NULL, last_ms INTEGER NOT NULL, stage INTEGER NOT NULL DEFAULT 0, attack INTEGER NOT NULL DEFAULT 0, points INTEGER NOT NULL DEFAULT 0, valid INTEGER NOT NULL DEFAULT 1)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS rec2 (user_id INTEGER PRIMARY KEY, diff INTEGER NOT NULL, stage INTEGER NOT NULL, attack INTEGER NOT NULL, points INTEGER NOT NULL, k INTEGER NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_rec2_k ON rec2(k DESC)")
     ]).catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -146,10 +150,11 @@ async function readJson(request) {
 }
 
 const NAME_RE = /^[\p{L}\p{N}_]{3,16}$/u;
-const SKUS = ["pack", "shield", "fire", "bolt", "wool"];
+const CARD_SKUS = ["pack", "shield", "fire", "bolt", "wool"];
+const SKUS = [...CARD_SKUS, "skin_pup", "skin_guide", "skin_poodle"];
 const MAX_PAID = 2, BONUS_CAP = 250, MIN_ATTACK_MS = 5000, ATTACKS_PER_STAGE = 10;
 // Must match the game: enemies per attack
-const enemyCount = (s, a) => 4 + Math.floor((s - 1) * 1.5) + Math.floor(a * 0.8);
+const enemyCount = (s, a) => Math.min(36, 4 + Math.floor((s - 1) * 1.5) + Math.floor(a * 0.8));
 
 function todayInfo(config) {
   const off = Number(config.timezoneOffsetMinutes ?? 210);
@@ -227,20 +232,30 @@ async function testPurchase(request, env, user) {
   if (!SKUS.includes(b.sku)) return json({ error: "invalid" }, 400, CORS);
   const owned = await ownedOf(env, user.id);
   if (!owned.includes(b.sku)) {
-    if (owned.length >= MAX_PAID) return json({ error: "limit" }, 409, CORS);
+    if (CARD_SKUS.includes(b.sku) && owned.filter((x) => CARD_SKUS.includes(x)).length >= MAX_PAID) return json({ error: "limit" }, 409, CORS);
     await env.DB.prepare("INSERT OR IGNORE INTO purchases (user_id, sku, source) VALUES (?1, ?2, 'test')").bind(user.id, b.sku).run();
   }
   return json({ owned: await ownedOf(env, user.id) }, 200, CORS);
 }
 
-async function runStart(env, user) {
+async function maxDiffOf(env, uid) {
+  const r = await env.DB.prepare("SELECT maxdiff FROM progress WHERE user_id = ?1").bind(uid).first();
+  return r ? r.maxdiff : 1;
+}
+
+async function runStart(request, env, user) {
+  let b = {};
+  try { b = await readJson(request); } catch (e) { /* default */ }
+  const diff = Number.isInteger(Number(b.diff)) ? Number(b.diff) : 1;
+  const md = await maxDiffOf(env, user.id);
+  if (diff < 1 || diff > md) return json({ error: "locked" }, 403, CORS);
   const id = randomHex(12), now = Date.now();
   const bonus = await bonusOf(env, user.id);
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO runs (id, user_id, started_ms, last_ms) VALUES (?1, ?2, ?3, ?3)").bind(id, user.id, now),
+    env.DB.prepare("INSERT INTO runs2 (id, user_id, diff, started_ms, last_ms) VALUES (?1, ?2, ?3, ?4, ?4)").bind(id, user.id, diff, now),
     env.DB.prepare("DELETE FROM bonus WHERE user_id = ?1").bind(user.id)
   ]);
-  return json({ runId: id, owned: await ownedOf(env, user.id), bonus }, 200, CORS);
+  return json({ runId: id, owned: await ownedOf(env, user.id), bonus, maxdiff: md }, 200, CORS);
 }
 
 // The server never trusts a total from the client. Every finished attack is reported and checked:
@@ -251,37 +266,44 @@ async function runAttack(request, env, user) {
   try { b = await readJson(request); } catch (e) { return json({ error: "invalid" }, 400, CORS); }
   const stage = Number(b.stage), attack = Number(b.attack), kills = Number(b.kills), fodder = Number(b.fodder), points = Number(b.points);
   if (![stage, attack, kills, fodder, points].every(Number.isInteger)) return json({ error: "invalid" }, 400, CORS);
-  const run = await env.DB.prepare("SELECT * FROM runs WHERE id = ?1 AND user_id = ?2 AND valid = 1").bind(String(b.runId || ""), user.id).first();
+  const run = await env.DB.prepare("SELECT * FROM runs2 WHERE id = ?1 AND user_id = ?2 AND valid = 1").bind(String(b.runId || ""), user.id).first();
   if (!run) return json({ error: "no_run" }, 404, CORS);
   const fail = async (why) => {
-    await env.DB.prepare("UPDATE runs SET valid = 0 WHERE id = ?1").bind(run.id).run();
+    await env.DB.prepare("UPDATE runs2 SET valid = 0 WHERE id = ?1").bind(run.id).run();
     return json({ error: why }, 422, CORS);
   };
+  const { config } = await getPublished(env);
+  const eco = config.economy || {}, en = Object.values(config.enemies || {});
+  const cap = Math.max(1, Math.floor(Number(eco.stagesPerLevel) || 100));
+  const mult = Math.pow(Number(eco.diffMultiplier) || 1.8, run.diff - 1);
+  if (run.stage >= cap && run.attack >= ATTACKS_PER_STAGE) return fail("done");
   const exp = run.attack === 0 ? [1, 1] : run.attack >= ATTACKS_PER_STAGE ? [run.stage + 1, 1] : [run.stage, run.attack + 1];
   const now = Date.now();
   if (stage !== exp[0] || attack !== exp[1]) return fail("sequence");
   if (now - run.last_ms < MIN_ATTACK_MS) return fail("too_fast");
   if (kills < 0 || kills > enemyCount(stage, attack) || fodder < 0 || fodder > 4) return fail("bounds");
 
-  const { config } = await getPublished(env);
-  const eco = config.economy || {}, en = Object.values(config.enemies || {});
   const topPts = attack <= 5
     ? Math.max(1, ...["fox", "wolf"].map((k) => Number(config.enemies && config.enemies[k] && config.enemies[k].points) || 1))
     : Math.max(3, ...en.map((e) => Number(e.points) || 0));
-  const perKill = Math.ceil(Number(eco.killPoints || 5) * (1 + 0.1 * (stage - 1)) * topPts) + 1;
-  const perFodder = Math.round(Number(eco.fodderPoints || 10) * (1 + 0.2 * (stage - 1))) * 2;
+  const perKill = Math.ceil(Number(eco.killPoints || 5) * (1 + 0.1 * (stage - 1)) * topPts * mult) + 1;
+  const perFodder = Math.round(Number(eco.fodderPoints || 10) * (1 + 0.2 * (stage - 1)) * mult) * 2;
   const gain = points - run.points;
   if (gain < 0 || gain > kills * perKill + fodder * perFodder) return fail("points");
 
-  const k = ((stage - 1) * ATTACKS_PER_STAGE + attack) * 1e9 + points;
+  const k = ((((run.diff - 1) * cap) + stage - 1) * ATTACKS_PER_STAGE + attack) * 1e9 + points;
+  const finished = stage === cap && attack === ATTACKS_PER_STAGE;
   const t = todayInfo(config);
   const stmts = [
-    env.DB.prepare("UPDATE runs SET stage = ?2, attack = ?3, points = ?4, last_ms = ?5 WHERE id = ?1").bind(run.id, stage, attack, points, now),
+    env.DB.prepare("UPDATE runs2 SET stage = ?2, attack = ?3, points = ?4, last_ms = ?5 WHERE id = ?1").bind(run.id, stage, attack, points, now),
     env.DB.prepare(
-      "INSERT INTO records (user_id, stage, attack, points, k, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, datetime('now')) " +
-      "ON CONFLICT(user_id) DO UPDATE SET stage = excluded.stage, attack = excluded.attack, points = excluded.points, k = excluded.k, updated_at = datetime('now') WHERE excluded.k > records.k"
-    ).bind(user.id, stage, attack, points, k)
+      "INSERT INTO rec2 (user_id, diff, stage, attack, points, k, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now')) " +
+      "ON CONFLICT(user_id) DO UPDATE SET diff = excluded.diff, stage = excluded.stage, attack = excluded.attack, points = excluded.points, k = excluded.k, updated_at = datetime('now') WHERE excluded.k > rec2.k"
+    ).bind(user.id, run.diff, stage, attack, points, k)
   ];
+  if (finished) {
+    stmts.push(env.DB.prepare("INSERT INTO progress (user_id, maxdiff) VALUES (?1, ?2) ON CONFLICT(user_id) DO UPDATE SET maxdiff = MAX(maxdiff, ?2)").bind(user.id, run.diff + 1));
+  }
   for (const q of t.quests) {
     if (q.type === "kills" || q.type === "fodder_delivered") {
       const v = q.type === "kills" ? kills : fodder;
@@ -291,7 +313,7 @@ async function runAttack(request, env, user) {
     }
   }
   await env.DB.batch(stmts);
-  return json({ ok: true }, 200, CORS);
+  return json({ ok: true, maxdiff: await maxDiffOf(env, user.id) }, 200, CORS);
 }
 
 async function claimQuest(request, env, user) {
@@ -354,7 +376,7 @@ export default {
 
       if (path === "/api/leaderboard" && request.method === "GET") {
         const r = await env.DB.prepare(
-          "SELECT a.username AS username, s.stage AS stage, s.attack AS attack, s.points AS points, s.updated_at AS at FROM records s JOIN accounts a ON a.id = s.user_id ORDER BY s.k DESC LIMIT 100"
+          "SELECT a.username AS username, s.diff AS diff, s.stage AS stage, s.attack AS attack, s.points AS points, s.updated_at AS at FROM rec2 s JOIN accounts a ON a.id = s.user_id ORDER BY s.k DESC LIMIT 100"
         ).all();
         return json({ records: r.results }, 200, { ...CORS, "cache-control": "public, max-age=30" });
       }
@@ -363,11 +385,12 @@ export default {
         const user = await authUser(request, env);
         if (!user) return json({ error: "unauthorized" }, 401, CORS);
         if (path === "/api/me" && request.method === "GET") {
-          return json({ username: user.username, owned: await ownedOf(env, user.id), bonus: await bonusOf(env, user.id) }, 200, { ...CORS, "cache-control": "private, no-store" });
+          const rec = await env.DB.prepare("SELECT diff, stage, attack, points FROM rec2 WHERE user_id = ?1").bind(user.id).first();
+          return json({ username: user.username, owned: await ownedOf(env, user.id), bonus: await bonusOf(env, user.id), maxdiff: await maxDiffOf(env, user.id), record: rec || null }, 200, { ...CORS, "cache-control": "private, no-store" });
         }
         if (request.method === "POST") {
           if (path === "/api/purchase/test") return await testPurchase(request, env, user);
-          if (path === "/api/run/start") return await runStart(env, user);
+          if (path === "/api/run/start") return await runStart(request, env, user);
           if (path === "/api/run/attack") return await runAttack(request, env, user);
           if (path === "/api/quests/claim") return await claimQuest(request, env, user);
         }
