@@ -21,6 +21,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ban.on{opacity:1}
 .ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));background:rgba(12,22,8,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);overflow:auto;touch-action:pan-y}
 .ov.on{display:flex}
+.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
+#ctl button.on{border-color:#ffd34d;box-shadow:0 0 10px #ffd34d}
 .ov h1{margin:0;font-size:34px;font-weight:800}
 .ov h2{margin:4px 0;font-size:15px;color:var(--gold)}
 .ov p{margin:0;opacity:.85;font-size:14px;text-align:center;line-height:1.8}
@@ -39,14 +41,19 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ctl{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));right:10px;display:flex;flex-direction:column;gap:8px}
 #ctl button{background:var(--glass);color:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:50%;width:38px;height:38px;font-size:16px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .btn.dg{background:linear-gradient(#ff8a7a,#e0533f);box-shadow:0 5px 0 #8e2a1c;color:#fff}
+#enw{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(62%,300px);height:15px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);overflow:hidden;pointer-events:none}
+#enb{height:100%;background:linear-gradient(90deg,#ffd34d,#7bd35a);transition:width .1s}
+#enw.low{border-color:#ff5a4d;animation:lw .5s infinite alternate}
+@keyframes lw{to{box-shadow:0 0 12px #ff5a4d}}
+#enl{position:absolute;inset:0;text-align:center;font-size:10px;line-height:14px;font-weight:800;text-shadow:0 1px 2px #000}
 .rec{font-size:13px;opacity:.9;line-height:1.9;text-align:center}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="hud"><div class="pill" id="stg"></div><div id="hpw"><div id="hp"></div><div id="hpt"></div></div><div class="pill" id="pts"></div></div>
-<div id="sp"></div><div id="ctl"><button id="pz" title="توقف">⏸</button><button id="qt" title="خروج">🚪</button><button id="sx" title="سرعت">⏩</button></div>
-<div id="ban"></div>
+<div id="sp"></div><div id="ctl"><button id="pz" title="توقف">⏸</button><button id="qt" title="خروج">🚪</button><button id="sx" title="سرعت">⏩</button><button id="dx" title="دو برابر">✨</button></div>
+<div id="ban"></div><div id="enw"><div id="enb"></div><span id="enl"></span></div>
 <div class="ov on" id="ov"></div>
 <script>
 (function(){
@@ -62,7 +69,7 @@ var CFG={
  costBase:{hp:30,def:34,atk:32,spd:40},costGrow:1.36,
  cardBase:110,cardGrow:1.85,
  perLvl:{hp:2,def:1.5,atk:1.5,spd:.1},
- api:"",maxPaidCards:2,buysPerBreak:3,speedAdAttacks:3,bonusCap:250,iap:{pack:49000,shield:29000,fire:39000,bolt:59000,wool:39000},healAfterAttack:.2,attacksPerStage:10,cardMax:5,interest:.05,interestCap:60
+ api:"",maxPaidCards:2,buysPerBreak:3,speedAdAttacks:3,breakSeconds:9,adPassMinutes:30,bonusCap:250,iap:{pack:49000,shield:29000,fire:39000,bolt:59000,wool:39000},healAfterAttack:.2,attacksPerStage:10,cardMax:5,interest:.05,interestCap:60
 };
 var TY={fox:{e:"🦊",hp:.8,atk:.9,sp:48,r:9,pt:1},wolf:{e:"🐺",hp:1,atk:1.15,sp:42,r:10,pt:1.5},bear:{e:"🐻",hp:3,atk:2,sp:26,r:15,pt:3}};
 var CB={fire:{d:4,i:.6},bolt:{d:14,i:3},wool:{d:4,i:2},pack:{d:6,i:1.1}};
@@ -83,7 +90,7 @@ var STN={hp:["❤️","جان"],def:["🛡","دفاع"],atk:["⚔️","حمله"
 /* ───── رکوردها (۱۰۰ رکورد برتر) ───── */
 function recs(){try{return JSON.parse(localStorage.getItem("shep_rec")||"[]")}catch(e){return[]}}
 function saveRec(r){var a=recs();a.push(r);a.sort(function(x,y){return y.k-x.k});a=a.slice(0,100);try{localStorage.setItem("shep_rec",JSON.stringify(a))}catch(e){}return a}
-function owned(){try{return JSON.parse(localStorage.getItem("shep_own")||"[]")}catch(e){return[]}}
+function owned(){try{return US?JSON.parse(localStorage.getItem("shep_own_srv")||"[]"):[]}catch(e){return[]}}
 function setOwned(a){try{localStorage.setItem("shep_own",JSON.stringify(a))}catch(e){}}
 function recHtml(a){if(!a.length)return"";return"<h2>🏆 برترین رکوردها</h2><div class='rec'>"+a.slice(0,5).map(function(r,i){return fa(i+1)+". مرحله "+fa(r.s)+" · حمله "+fa(r.a)+" · "+fa(r.t)+" امتیاز"}).join("<br>")+"</div>"}
 /* ───── بوم و مقیاس ───── */
@@ -98,7 +105,7 @@ var HW=function(){return W/2/K},HH=function(){return H/2/K};
 /* ───── وضعیت بازی ───── */
 var G,dog,E,F,SH,HP,FL,BO,PR,sp,fq,ptr=null,state="start",orbA=0,boltT=0,woolT=0,endT=0,shake=0;
 function newGame(){G={s:1,a:0,pts:0,tot:0,kills:0,lv:{hp:0,def:0,atk:0,spd:0},cd:{pack:0,shield:0,fire:0,bolt:0,wool:0},up:{pack:{d:0,s:0},fire:{d:0,s:0},bolt:{d:0,s:0},wool:{d:0,s:0}}};
- dog={vx:0,vy:0,x:0,y:90,hp:CFG.dog.hp,cd:0,face:1,fl:0,r:10};E=[];F=[];FL=[];BO=[];PR=[];HP=[];
+ dog={en:100,vx:0,vy:0,x:0,y:90,hp:CFG.dog.hp,cd:0,face:1,fl:0,r:10};E=[];F=[];FL=[];BO=[];PR=[];HP=[];
  G.buys=0;G.spd=0;GS=1;owned().forEach(function(k){if(G.cd[k]!=null)G.cd[k]=1});SH=[];for(var i=0;i<6;i++)SH.push({x:Math.cos(i)*20,y:Math.sin(i)*20,tx:0,ty:0,t:Math.random()*2,hop:0});}
 function S(){var l=G.lv;return{max:CFG.dog.hp+l.hp*CFG.perLvl.hp,def:CFG.dog.def+l.def*CFG.perLvl.def,atk:CFG.dog.atk+l.atk*CFG.perLvl.atk,aspd:CFG.dog.aspd+l.spd*CFG.perLvl.spd}}
 function cost(k){return Math.round(CFG.costBase[k]*Math.pow(CFG.costGrow,G.lv[k]))}
@@ -106,7 +113,7 @@ function cost(k){return Math.round(CFG.costBase[k]*Math.pow(CFG.costGrow,G.lv[k]
 function pickType0(w){var r=Math.random();if(w<=3)return"fox";if(w<=6)return r<.5?"fox":"wolf";if(w<=9)return r<.7?"wolf":"bear";return r<.35?"bear":"wolf"}
 function pickType(w){var r=Math.random(),b=Math.min(.6,.04*(G.s-1));if(w<=2)return r<b?"wolf":"fox";if(w<=5)return r<.5?"fox":"wolf";if(w<=8)return r<.25+b?"bear":"wolf";return r<.45+b?"bear":"wolf"}
 function beginAttack(){G.a++;if(G.a>CFG.attacksPerStage){G.a=1;G.s++}
- qMax("reach_stage",G.s);var n=4+Math.floor((G.s-1)*1.5)+Math.floor(G.a*.8);sp={q:[],t:1.5,gap:7.5/n};for(var i=0;i<n;i++)sp.q.push(pickType(G.a));
+ qMax("reach_stage",G.s);G.ak=0;G.af=0;dog.en=100;G.dbl=false;$("dx").className="";var n=4+Math.floor((G.s-1)*1.5)+Math.floor(G.a*.8);sp={q:[],t:1.5,gap:7.5/n};for(var i=0;i<n;i++)sp.q.push(pickType(G.a));
  fq=[];var hpR=dog.hp/S().max,ch=.28+(hpR<.5?.25:0)+(G.a===CFG.attacksPerStage?.2:0);
  if(G.a>1&&Math.random()<ch){var c=2+Math.floor(Math.random()*2);for(var j=0;j<c;j++)fq.push(2+Math.random()*7)}
  fq.sort(function(a,b){return a-b});fq.t=0;
@@ -118,7 +125,8 @@ function spawn(type){var m=TY[type],a=Math.random()*6.283,R=Math.hypot(HW(),HH()
  E.push({x:Math.cos(a)*R,y:Math.sin(a)*R,hp:hp,max:hp,atk:CFG.enemy.atk*m.atk*Math.pow(CFG.enemy.atkGrow,G.s-1),m:m,r:m.r,cd:.5,fl:0,hit:0,face:1})}
 function spawnFodder(){var a=Math.random()*6.283,R=Math.hypot(HW(),HH())+10;F.push({x:Math.cos(a)*R,y:Math.sin(a)*R,e:["🌾","🥬","🌿"][Math.floor(Math.random()*3)]})}
 /* ───── کمکی‌ها ───── */
-function fodderVal(){return Math.round(CFG.fodderPts*(1+CFG.fodderPerStage*(G.s-1)))}
+function fodderBase(){return Math.round(CFG.fodderPts*(1+CFG.fodderPerStage*(G.s-1)))}
+function fodderVal(){return fodderBase()*(G.dbl?2:1)}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function nearest(p,rng){var b=null,bd=rng||1e9;for(var i=0;i<E.length;i++){var d=dist(p,E[i])-E[i].r;if(d<bd){bd=d;b=E[i]}}return b}
 function fl(x,y,t,c){FL.push({x:x,y:y,t:0,s:t,c:c})}
@@ -128,7 +136,7 @@ function killPts(e){return Math.round(CFG.killPts*(1+CFG.killPtsPerStage*(G.s-1)
 function update(dt){
  var st=S(),d;
  var tvx=0,tvy=0;if(joy){var jx=joy.cx-joy.ox,jy=joy.cy-joy.oy,jl=Math.hypot(jx,jy);if(jl>5){var str=Math.min(1,(jl-5)/45);tvx=jx/jl*str*CFG.dog.speed;tvy=jy/jl*str*CFG.dog.speed}}
- var ac=Math.min(1,dt*9);dog.vx+=(tvx-dog.vx)*ac;dog.vy+=(tvy-dog.vy)*ac;dog.x+=dog.vx*dt;dog.y+=dog.vy*dt;if(Math.abs(dog.vx)>8)dog.face=dog.vx>0?1:-1;dog.moving=Math.hypot(dog.vx,dog.vy)>20;dog.sick=Math.max(0,(dog.sick||0)-dt);
+ var ac=Math.min(1,dt*9);dog.vx+=(tvx-dog.vx)*ac;dog.vy+=(tvy-dog.vy)*ac;dog.x+=dog.vx*dt;dog.y+=dog.vy*dt;if(Math.abs(dog.vx)>8)dog.face=dog.vx>0?1:-1;dog.moving=Math.hypot(dog.vx,dog.vy)>20;dog.sick=Math.max(0,(dog.sick||0)-dt);dog.inv=Math.max(0,(dog.inv||0)-dt);dog.en=Math.max(0,Math.min(100,dog.en+(Math.hypot(dog.vx,dog.vy)>35?60:-20)*dt));var act=dog.en>0;
  dog.x=Math.max(-HW()+12,Math.min(HW()-12,dog.x));dog.y=Math.max(-HH()+30,Math.min(HH()-12,dog.y));
  dog.fl=Math.max(0,dog.fl-dt);
  // spawn
@@ -140,31 +148,31 @@ function update(dt){
  // fodder
  for(var i=F.length-1;i>=0;i--){var f=F[i],l2=Math.hypot(f.x,f.y);f.x-=f.x/l2*36*dt;f.y-=f.y/l2*36*dt;
   var eater=null;if(dist(f,dog)<dog.r+9)eater=dog;else for(var hh=0;hh<HP.length;hh++)if(dist(f,HP[hh])<17){eater=HP[hh];break}
-  if(eater){var loss=Math.round(fodderVal()*CFG.fodderPenaltyMul),hl=.6+st.max*CFG.fodderHp,lost=Math.min(G.pts,loss);dog.hp-=hl;G.pts-=lost;dog.sick=1.4;shake=.25;fl(f.x,f.y-12,"🤢 -"+fa(lost)+" ⭐","#9dff7a");fl(f.x,f.y+4,"-"+fa1(hl)+" ❤️","#ff6a5a");F.splice(i,1);continue}
-  if(l2<32){qAdd("fodder_delivered",1);var v=fodderVal();G.pts+=v;G.tot+=v;fl(f.x,f.y,"+"+fa(v),"#ffd34d");SH.forEach(function(s){s.hop=.5});F.splice(i,1)}}
+  if(eater){var loss=Math.round(fodderBase()*CFG.fodderPenaltyMul),hl=.6+st.max*CFG.fodderHp,lost=Math.min(G.pts,loss);dog.hp-=hl;G.pts-=lost;dog.sick=1.4;shake=.25;fl(f.x,f.y-12,"🤢 -"+fa(lost)+" ⭐","#9dff7a");fl(f.x,f.y+4,"-"+fa1(hl)+" ❤️","#ff6a5a");F.splice(i,1);continue}
+  if(l2<32){qAdd("fodder_delivered",1);G.af=(G.af||0)+1;var v=fodderVal();G.pts+=v;G.tot+=v;fl(f.x,f.y,"+"+fa(v),"#ffd34d");SH.forEach(function(s){s.hop=.5});F.splice(i,1)}}
  // enemies
  for(var k=E.length-1;k>=0;k--){var e=E[k];e.fl=Math.max(0,e.fl-dt);e.hit=Math.max(0,e.hit-dt);e.cd-=dt;
-  if(e.hp<=0){var p=killPts(e);G.pts+=p;G.tot+=p;G.kills++;qAdd("kills",1);fl(e.x,e.y-8,"+"+fa(p),"#ffd34d");E.splice(k,1);continue}
+  if(e.hp<=0){var p=killPts(e);G.pts+=p;G.tot+=p;G.kills++;qAdd("kills",1);G.ak=(G.ak||0)+1;fl(e.x,e.y-8,"+"+fa(p),"#ffd34d");E.splice(k,1);continue}
   var dd=dist(e,dog),aggro=dd<60,tg=aggro?dog:{x:0,y:0},dx2=tg.x-e.x,dy2=tg.y-e.y,l3=Math.hypot(dx2,dy2)||1;
   var atF=!aggro&&Math.hypot(e.x,e.y)<42+e.r,touch=dd<dog.r+e.r;
-  if(touch){if(e.cd<=0){var dm=e.atk*10/(10+st.def);dog.hp-=dm;dog.fl=.15;shake=.15;fl(dog.x,dog.y-14,"-"+(Math.round(dm*10)/10).toString().replace(/\d/g,function(c){return"۰۱۲۳۴۵۶۷۸۹"[c]}),"#ff6a5a");e.cd=1}}
-  else if(atF){if(e.cd<=0){var dm2=e.atk*10/(10+st.def)*1.4*(1-.15*G.cd.shield);dog.hp-=dm2;shake=.1;fl(e.x*.6,e.y*.6,"🐑💢","#fff");SH.forEach(function(s){s.hop=.3});e.cd=1.2}}
+  if(touch){if(e.cd<=0&&!(dog.inv>0)){var dm=e.atk*10/(10+st.def);dog.hp-=dm;dog.fl=.15;shake=.15;fl(dog.x,dog.y-14,"-"+(Math.round(dm*10)/10).toString().replace(/\d/g,function(c){return"۰۱۲۳۴۵۶۷۸۹"[c]}),"#ff6a5a");e.cd=1}}
+  else if(atF){if(e.cd<=0&&!(dog.inv>0)){var dm2=e.atk*10/(10+st.def)*1.4*(1-.15*G.cd.shield);dog.hp-=dm2;shake=.1;fl(e.x*.6,e.y*.6,"🐑💢","#fff");SH.forEach(function(s){s.hop=.3});e.cd=1.2}}
   else{var sp2=e.m.sp*CFG.enemy.speed*Math.pow(CFG.enemy.spdGrow,G.s-1);e.x+=dx2/l3*sp2*dt;e.y+=dy2/l3*sp2*dt;e.face=dx2>0?1:-1}}
  // dog bite
  dog.cd-=dt;if(dog.cd<=0){var t=nearest(dog,dog.r+22);if(t){hurt(t,st.atk,"#fff");dog.cd=1/st.aspd;dog.bite=.1}}
  // helpers
  while(HP.length<G.cd.pack)HP.push({x:dog.x,y:dog.y,cd:0,face:1});
- HP.forEach(function(h,i){var t=nearest(h,150),tx,ty;if(t){tx=t.x;ty=t.y}else{var a=i*2.1+orbA*.3;tx=dog.x+Math.cos(a)*28;ty=dog.y+Math.sin(a)*28}
+ HP.forEach(function(h,i){var t=act?nearest(h,150):null,tx,ty;if(t){tx=t.x;ty=t.y}else{var a=i*2.1+orbA*.3;tx=dog.x+Math.cos(a)*28;ty=dog.y+Math.sin(a)*28}
   var dx=tx-h.x,dy=ty-h.y,l=Math.hypot(dx,dy);var hv=l>3?150:0,ka=Math.min(1,dt*8);h.vx=(h.vx||0)+((l>0?dx/l*hv:0)-(h.vx||0))*ka;h.vy=(h.vy||0)+((l>0?dy/l*hv:0)-(h.vy||0))*ka;h.x+=h.vx*dt;h.y+=h.vy*dt;if(Math.abs(h.vx)>6)h.face=h.vx>0?1:-1;
-  h.cd-=dt;if(h.cd<=0){var q=nearest(h,18);if(q){var pc=cs("pack");hurt(q,pc.dmg,"#cfe");h.cd=pc.iv}}});
+  h.cd-=dt;if(h.cd<=0&&act){var q=nearest(h,18);if(q){var pc=cs("pack");hurt(q,pc.dmg,"#cfe");h.cd=pc.iv}}});
  // fire orbs
- var fc=G.cd.fire?cs("fire"):null;orbA+=dt*(fc?fc.sp:2.6);if(fc){var n=fc.n;for(var o=0;o<n;o++){var a=orbA+o*6.283/n,ox=dog.x+Math.cos(a)*36,oy=dog.y+Math.sin(a)*36;
+ var fc=G.cd.fire?cs("fire"):null;orbA+=dt*(fc?fc.sp:2.6);if(fc&&act){var n=fc.n;for(var o=0;o<n;o++){var a=orbA+o*6.283/n,ox=dog.x+Math.cos(a)*36,oy=dog.y+Math.sin(a)*36;
   E.forEach(function(e){if(e.hit<=0&&Math.hypot(e.x-ox,e.y-oy)<e.r+8){hurt(e,fc.dmg,"#ff9a3c");e.hit=fc.iv}})}}
  // lightning
- if(G.cd.bolt){boltT-=dt;if(boltT<=0&&E.length){var bc=cs("bolt");boltT=bc.iv;var c=bc.n,pool=E.slice().sort(function(){return Math.random()-.5}).slice(0,c);
+ if(G.cd.bolt&&act){boltT-=dt;if(boltT<=0&&E.length){var bc=cs("bolt");boltT=bc.iv;var c=bc.n,pool=E.slice().sort(function(){return Math.random()-.5}).slice(0,c);
   pool.forEach(function(e){BO.push({x:e.x,y:e.y,t:.25});hurt(e,bc.dmg,"#8fd3ff")})}}
  // wool
- if(G.cd.wool){woolT-=dt;if(woolT<=0&&E.length){var wc=cs("wool");woolT=wc.iv;var sh=wc.n,t2=nearest({x:0,y:0});
+ if(G.cd.wool&&act){woolT-=dt;if(woolT<=0&&E.length){var wc=cs("wool");woolT=wc.iv;var sh=wc.n,t2=nearest({x:0,y:0});
   for(var w=0;w<sh;w++){var s=SH[w],a2=Math.atan2(t2.y-s.y,t2.x-s.x)+(Math.random()-.5)*.25;PR.push({x:s.x,y:s.y,vx:Math.cos(a2)*170,vy:Math.sin(a2)*170,t:2,d:wc.dmg})}}}
  for(var m=PR.length-1;m>=0;m--){var pr=PR[m];pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;pr.t-=dt;var hitE=null;
   for(var q2=0;q2<E.length;q2++)if(Math.hypot(E[q2].x-pr.x,E[q2].y-pr.y)<E[q2].r+5){hitE=E[q2];break}
@@ -179,27 +187,27 @@ function update(dt){
 }
 /* ───── رابط ───── */
 function hud(){var st=S();$("hp").style.width=Math.max(0,dog.hp/st.max*100)+"%";$("hpt").textContent=fa(Math.ceil(dog.hp))+" / "+fa(st.max);
- $("stg").textContent="مرحله "+fa(G.s)+" · حمله "+fa(G.a)+"/"+fa(CFG.attacksPerStage);$("pts").textContent="⭐ "+fa(G.pts);panel(st);setSx()}
+ $("stg").textContent="مرحله "+fa(G.s)+" · حمله "+fa(G.a)+"/"+fa(CFG.attacksPerStage);$("pts").textContent="⭐ "+fa(G.pts);panel(st);setSx();$("enb").style.width=Math.max(0,dog.en)+"%";$("enw").className=dog.en<=0?"low":"";$("enl").textContent=dog.en<=0?"⚡ انرژی تمام شد! سگ را حرکت بده":"⚡ انرژی کارت‌ها"}
 function es(m){return{hp:CFG.enemy.hp*m.hp*Math.pow(CFG.enemy.hpGrow,G.s-1)*(1+CFG.enemy.hpPerWave*(G.a-1)),atk:CFG.enemy.atk*m.atk*Math.pow(CFG.enemy.atkGrow,G.s-1)}}
 var lastP="";
 function panel(st){var a=["<b>🐕 سگ</b> ❤️"+fa1(dog.hp)+"/"+fa1(st.max)+" ⚔️"+fa1(st.atk)+" 🛡"+fa1(st.def)+" ⚡"+fa1(st.aspd)];
  Object.keys(TY).forEach(function(k){var m=TY[k],x=es(m);a.push(m.e+" ❤️"+fa(x.hp)+" ⚔️"+fa1(x.atk))});
- var cc=Object.keys(G.cd).filter(function(k){return G.cd[k]}).map(function(k){return CARDS[k].ic+fa(G.cd[k])}).join(" ");if(cc)a.push("🃏 "+cc);
+ var cc=Object.keys(G.cd).filter(function(k){return G.cd[k]}).map(function(k){return CARDS[k].ic+fa(G.cd[k])}).join(" ");if(cc)a.push("🃏 "+cc);if(passOn())a.push("📺 بدون تبلیغ: "+fa(passMin())+" دقیقه");
  var h=a.join("<br>");if(h!==lastP){$("sp").innerHTML=h;lastP=h}}
 function pauseGame(q){if(state!=="play")return;joy=null;state="pause";
  $("ov").innerHTML=q?"<h1>🚪 خروج از بازی؟</h1><p>رکورد فعلی ذخیره می‌شود.</p><button class='btn dg' id='quit'>بله، خروج</button><button class='btn' id='resume'>ادامه بازی ▶</button>":"<h1>⏸ توقف</h1><p>مرحله "+fa(G.s)+" · حمله "+fa(G.a)+" · ⭐ "+fa(G.pts)+"</p><button class='btn' id='resume'>ادامه ▶</button><button class='btn dg' id='quit'>خروج از بازی</button>";
  $("ov").classList.add("on")}
-function quitGame(){if(G&&G.tot>0)saveRec({s:G.s,a:G.a,t:G.tot,k:((G.s-1)*CFG.attacksPerStage+G.a)*1e6+G.tot});
+function quitGame(){submitScore();if(G&&G.tot>0)saveRec({s:G.s,a:G.a,t:G.tot,k:((G.s-1)*CFG.attacksPerStage+G.a)*1e6+G.tot});
  state="start";newGame();$("sp").innerHTML="";lastP="";$("stg").textContent="";$("pts").textContent="";$("hp").style.width="100%";$("hpt").textContent="";startScreen();$("ov").classList.add("on")}
 $("pz").onclick=function(){pauseGame(false)};$("qt").onclick=function(){pauseGame(true)};
 document.addEventListener("visibilitychange",function(){if(document.hidden)pauseGame(false)});
 var picked=null,offer=[],free=false;
 function ccost(k){return Math.round((CARDS[k].base||CFG.cardBase)*Math.pow(CFG.cardGrow,G.cd[k]))}
-function betweenAttacks(){state="between";G.buys=0;if(G.spd>0){G.spd--;if(!G.spd)GS=1}var st=S();dog.hp=Math.min(st.max,dog.hp+st.max*CFG.healAfterAttack);E=[];F=[];PR=[];
- var it=Math.min(CFG.interestCap,Math.round(G.pts*CFG.interest));G.pts+=it;G.intr=it;
+function betweenAttacks(){state="between";G.bt=CFG.breakSeconds;reportAttack();G.buys=0;var st=S();dog.hp=Math.min(st.max,dog.hp+st.max*CFG.healAfterAttack);E=[];F=[];PR=[];
+ var it=Math.min(CFG.interestCap,Math.round(G.pts*CFG.interest));if(G.dbl)it*=2;G.pts+=it;G.intr=it;G.intr0=it;G.dbl=false;$("dx").className="";
  free=(G.s===1&&G.a===1);picked=null;offer=free?Object.keys(CARDS).sort(function(){return Math.random()-.5}).slice(0,3):[];renderBetween()}
 function renderBetween(){var st=S(),nx=Math.min(CFG.interestCap,Math.round(G.pts*CFG.interest));
- var h="<h1>🌟 حمله "+fa(G.a)+" تمام شد</h1><p>⭐ امتیاز: <b style='color:var(--gold)'>"+fa(G.pts)+"</b>"+(G.intr?" · سود پس‌انداز +"+fa(G.intr):"")+"<br>💰 اگر خرج نکنی، حمله بعد "+fa(nx)+" امتیاز سود می‌گیری<br>🛒 خرید مجاز در این استراحت: "+fa(Math.max(0,CFG.buysPerBreak-G.buys))+" از "+fa(CFG.buysPerBreak)+"</p>";
+ var h="<div style='width:100%;max-width:560px;height:10px;background:#0e170a;border-radius:6px;overflow:hidden'><div id='btb' style='height:100%;background:#ffd34d;width:"+(G.bt/CFG.breakSeconds*100)+"%'></div></div><div id='btt' style='font-weight:800;font-size:14px'>⏳ "+fa(Math.ceil(G.bt))+" ثانیه تا حمله‌ی بعد</div><h1>🌟 حمله "+fa(G.a)+" تمام شد</h1><p>⭐ امتیاز: <b style='color:var(--gold)'>"+fa(G.pts)+"</b>"+(G.intr?" · سود پس‌انداز +"+fa(G.intr):"")+"<br>💰 اگر خرج نکنی، حمله بعد "+fa(nx)+" امتیاز سود می‌گیری<br>🛒 خرید مجاز در این استراحت: "+fa(Math.max(0,CFG.buysPerBreak-G.buys))+" از "+fa(CFG.buysPerBreak)+"</p>";
  if(free){h+="<h2>🎁 هدیه مرحله اول: یک کارت رایگان انتخاب کن</h2><div class='row'>"+offer.map(function(k){var c=CARDS[k];
   return"<button class='cd"+(picked===k?" sel":"")+"' data-k='"+k+"'><div class='ic'>"+c.ic+"</div><b>"+c.n+"</b><i>"+(G.cd[k]?"سطح "+fa(G.cd[k])+" ← "+fa(G.cd[k]+1):"جدید!")+"</i><span>"+c.d(G.cd[k]+1)+"</span></button>"}).join("")+"</div>"}
  else{h+="<h2>🃏 کارت‌ها (گران ولی قدرتمند)</h2>"+Object.keys(CARDS).map(function(k){var c=CARDS[k],l=G.cd[k],p=ccost(k),mx=l>=CFG.cardMax;
@@ -217,13 +225,24 @@ $("ov").addEventListener("click",function(ev){var t=ev.target.closest("button");
  else if(t.dataset.u){var pr=t.dataset.u.split(":"),k3=pr[0],t3=pr[1],lv3=G.up[k3][t3],c3=ucost(t3,lv3);if(G.cd[k3]&&lv3<8&&G.pts>=c3&&G.buys<CFG.buysPerBreak){G.pts-=c3;G.up[k3][t3]++;G.buys++;G.intr=0;renderBetween()}}
  else if(t.dataset.s){var k2=t.dataset.s,c2=cost(k2);if(G.pts>=c2&&G.buys<CFG.buysPerBreak){G.pts-=c2;G.lv[k2]++;G.buys++;G.intr=0;if(k2==="hp")dog.hp+=CFG.perLvl.hp;renderBetween()}}
  else if(t.id==="go"){if(free&&picked)G.cd[picked]++;beginAttack()}
- else if(t.id==="start"){newGame();applyBonus();beginAttack()}
+ else if(t.id==="start"){if(lsGet("shep_help_off",false))startRun();else showHelp("start")}
+ else if(t.id==="restart"){startRun()}
+ else if(t.id==="help"){showHelp("menu")}
+ else if(t.id==="helpgo"){var ck=$("hoff");if(ck&&ck.checked)lsSet("shep_help_off",true);startRun()}
  else if(t.id==="quests"){showQuests()}
- else if(t.id==="adspd"){showAd(function(){G.spd=CFG.speedAdAttacks;GS=2;setSx();state="play";$("ov").classList.remove("on")})}
+ else if(t.id==="addbl"){needAd(function(){activateDbl();state="play";$("ov").classList.remove("on")})}
+ else if(t.id==="adspd"){needAd(function(){GS=2;setSx();state="play";$("ov").classList.remove("on")})}
  else if(t.dataset.q){claimQ(Number(t.dataset.q))}
- else if(t.id==="shop"){showShop()}
+ else if(t.id==="shop"){refreshMe().then(function(){showShop()})}
  else if(t.id==="back"){startScreen()}
  else if(t.dataset.b){buyCard(t.dataset.b)}
+ else if(t.id==="revive"){needAd(function(){G.revived=1;dog.en=100;dog.hp=S().max*.5;dog.inv=3;shake=.3;fl(dog.x,dog.y-20,"✨ احیا شد","#ffd34d");state="play";$("ov").classList.remove("on")})}
+ else if(t.id==="endrun"){endGame()}
+ else if(t.id==="board"){showBoard()}
+ else if(t.id==="user"){if(US)showAccount();else showAuth()}
+ else if(t.id==="login"){authDo("login")}
+ else if(t.id==="logout"){logout();startScreen()}
+ else if(t.id==="reg"){authDo("reg")}
  else if(t.id==="resume"){state="play";$("ov").classList.remove("on")}
  else if(t.id==="quit"){quitGame()}
 });
@@ -241,8 +260,8 @@ function qSync(){var s=lsGet("shep_q",null);QS=(s&&s.date===QD.date)?s:{date:QD.
 function qSave(){lsSet("shep_q",QS)}
 function qAdd(t,n){if(!QD)return;QD.quests.forEach(function(q){if(q.type===t)QS.p[q.id]=(QS.p[q.id]||0)+n});qSave()}
 function qMax(t,v){if(!QD)return;QD.quests.forEach(function(q){if(q.type===t)QS.p[q.id]=Math.max(QS.p[q.id]||0,v)});qSave()}
-function qLoad(){return new Promise(function(res){var ok=false;function fin(d){if(ok)return;ok=true;if(!d||!d.quests||!d.date)d=localQuests();else d.src="server";QD=d;qSync();res(d)}
- try{var ac=new AbortController();setTimeout(function(){ac.abort()},4000);fetch(CFG.api+"/api/quests/today",{signal:ac.signal}).then(function(r){return r.json()}).then(fin).catch(function(){fin(null)})}catch(e){fin(null)}})}
+function qLoad(){return new Promise(function(res){var ok=false;function fin(d){if(ok)return;ok=true;if(!d||!d.quests||!d.date)d=localQuests();else d.src="server";QD=d;if(d.progress){QS={date:d.date,p:d.progress,c:d.claimed||{}}}else qSync();res(d)}
+ try{var ac=new AbortController();setTimeout(function(){ac.abort()},4000);api("/api/quests/today").then(fin).catch(function(){fin(null)})}catch(e){fin(null)}})}
 QD=localQuests();qSync();
 function qTitle(q){var n=fa(q.target);return q.type==="kills"?"شکار "+n+" شکارچی":q.type==="fodder_delivered"?"رساندن "+n+" علوفه به گله":q.type==="reach_stage"?"رسیدن به مرحله "+n:(q.title||q.type)}
 function qReward(r){r=r||{};return r.type==="points"?"⭐ "+fa(r.amount)+" امتیاز شروع بازی":r.type==="card_level"?((CARDS[r.card]?CARDS[r.card].ic+" ":"")+"+۱ سطح کارت در شروع بازی"):"🎁 جایزه"}
@@ -252,32 +271,89 @@ function showQuests(){$("ov").innerHTML="<h1>🎯 اهداف امروز</h1><p>�
   d.quests.map(function(q,i){var p=Math.min(q.target,QS.p[q.id]||0),done=p>=q.target,cl=QS.c[q.id];
    return"<div class='st' style='flex-direction:column;align-items:stretch;gap:6px'><div style='display:flex;gap:8px;align-items:center'><div class='n'>"+qTitle(q)+"<small>"+qReward(q.reward)+"</small></div><button data-q='"+i+"' "+(done&&!cl?"":"disabled")+">"+(cl?"✔ دریافت شد":"دریافت")+"</button></div><div style='height:8px;background:#0e170a;border-radius:6px;overflow:hidden'><div style='height:100%;width:"+(p/q.target*100)+"%;background:#7bd35a'></div></div><small style='opacity:.7'>"+fa(p)+" / "+fa(q.target)+"</small></div>"}).join("")+
   "<button class='btn' id='back'>بازگشت</button>"})}
-function claimQ(i){var q=QD&&QD.quests[i];if(!q||QS.c[q.id]||(QS.p[q.id]||0)<q.target)return;var b=lsGet("shep_bonus",null)||{pts:0,cards:{}},r=q.reward||{};
+function claimQ(i){var q=QD&&QD.quests[i];if(!q||QS.c[q.id]||(QS.p[q.id]||0)<q.target)return;
+ if(US){api("/api/quests/claim",{id:q.id}).then(function(){showQuests()}).catch(function(){showQuests()});return}var b=lsGet("shep_bonus",null)||{pts:0,cards:{}},r=q.reward||{};
  if(r.type==="points")b.pts=Math.min(CFG.bonusCap,(b.pts||0)+(r.amount||0));else if(r.type==="card_level"&&CARDS[r.card]){b.cards=b.cards||{};b.cards[r.card]=(b.cards[r.card]||0)+1}
  lsSet("shep_bonus",b);QS.c[q.id]=1;qSave();showQuests()}
-function applyBonus(){var b=lsGet("shep_bonus",null);if(!b)return;G.pts+=b.pts||0;Object.keys(b.cards||{}).forEach(function(k){if(G.cd[k]!=null)G.cd[k]=Math.min(CFG.cardMax,G.cd[k]+b.cards[k])});lsSet("shep_bonus",null)}
+function applyBonus(b){if(!b)return;G.pts+=b.pts||0;Object.keys(b.cards||{}).forEach(function(k){if(G.cd[k]!=null)G.cd[k]=Math.min(CFG.cardMax,G.cd[k]+b.cards[k])})}
 function showAd(done){/* TODO: جایگزین با SDK تبلیغات */state="ad";var n=5;$("ov").innerHTML="<h1>📺 تبلیغ آزمایشی</h1><p id='adn'>"+fa(n)+"</p><p>تبلیغ واقعی بعد از اتصال به شبکه‌ی تبلیغاتی پخش می‌شود</p>";$("ov").classList.add("on");
  var iv=setInterval(function(){n--;if(n<=0){clearInterval(iv);done()}else $("adn").textContent=fa(n)},1000)}
-function setSx(){$("sx").textContent=(G&&G.spd>0)?fa(GS)+"×":"⏩"}
-$("sx").onclick=function(){if(state!=="play")return;joy=null;if(G.spd>0){GS=GS%3+1;setSx();return}
- state="pause";$("ov").innerHTML="<h1>⏩ سرعت بیشتر</h1><p>با دیدن یک تبلیغ، تا "+fa(CFG.speedAdAttacks)+" حمله می‌توانی سرعت بازی را ۲ یا ۳ برابر کنی.<br>دشمن‌ها هم همان‌قدر سریع‌تر می‌شوند، پس چالش همان می‌ماند.</p><button class='btn' id='adspd'>📺 دیدن تبلیغ</button><button class='btn dg' id='resume'>بعداً</button>";$("ov").classList.add("on")};
+function passOn(){return Date.now()<lsGet("shep_adpass",0)}
+function passMin(){return Math.max(0,Math.ceil((lsGet("shep_adpass",0)-Date.now())/60000))}
+function needAd(done){if(passOn()){done();return}showAd(function(){lsSet("shep_adpass",Date.now()+CFG.adPassMinutes*60000);done()})}
+function setSx(){$("sx").textContent=passOn()?fa(GS)+"×":"⏩"}
+$("sx").onclick=function(){if(state!=="play")return;joy=null;if(passOn()){GS=GS%3+1;setSx();return}
+ state="pause";$("ov").innerHTML="<h1>⏩ سرعت بیشتر</h1><p>با دیدن یک تبلیغ، "+fa(CFG.adPassMinutes)+" دقیقه بدون تبلیغ دیگر از این امکانات استفاده کن:<br>⏩ سرعت ۲× و ۳×<br>✨ دو برابر شدن امتیاز علوفه و سود پایان حمله (دکمه‌ی ✨)<br>💀 احیا بعد از مرگ<br>بعد از آن همه‌چیز عادی می‌شود. تایمر ۹ ثانیه‌ای بین حمله‌ها همیشه فعال می‌ماند.</p><button class='btn' id='adspd'>📺 دیدن تبلیغ</button><button class='btn dg' id='resume'>بعداً</button>";$("ov").classList.add("on")};
+function activateDbl(){G.dbl=true;$("dx").className="on";fl(dog.x,dog.y-22,"✨ ×۲","#ffd34d")}
+$("dx").onclick=function(){if(state!=="play"||G.dbl)return;joy=null;if(passOn()){activateDbl();return}
+ state="pause";$("ov").innerHTML="<h1>✨ دو برابر کردن</h1><p>با دیدن یک تبلیغ، در همین حمله امتیاز هر علوفه‌ای که به گله برسد دو برابر می‌شود و سود پس‌اندازِ پایان حمله را هم دو برابر می‌گیری.<br>همچنین "+fa(CFG.adPassMinutes)+" دقیقه بدون تبلیغ دیگر از ⏩ سرعت و 💀 احیا هم استفاده می‌کنی.</p><button class='btn' id='addbl'>📺 دیدن تبلیغ</button><button class='btn dg' id='resume'>بعداً</button>";$("ov").classList.add("on")};
 qLoad();
 var CV="داخلی";
 function num(v,d){v=Number(v);return isFinite(v)&&v>0?v:d}
 function applyServer(j){var c=j&&j.config;if(!c)return;var e=c.economy||{};
- CFG.killPts=num(e.killPoints,CFG.killPts);CFG.fodderPts=num(e.fodderPoints,CFG.fodderPts);CFG.interest=num(e.interestRate,CFG.interest);CFG.interestCap=num(e.interestCap,CFG.interestCap);CFG.healAfterAttack=num(e.healAfterAttack,CFG.healAfterAttack);
+ CFG.killPts=num(e.killPoints,CFG.killPts);CFG.fodderPts=num(e.fodderPoints,CFG.fodderPts);CFG.interest=num(e.interestRate,CFG.interest);CFG.interestCap=num(e.interestCap,CFG.interestCap);CFG.healAfterAttack=num(e.healAfterAttack,CFG.healAfterAttack);CFG.breakSeconds=num(e.breakSeconds,CFG.breakSeconds);CFG.adPassMinutes=num(e.adPassMinutes,CFG.adPassMinutes);
  Object.keys(c.cards||{}).forEach(function(k){var x=c.cards[k];if(!CARDS[k]||!x)return;CARDS[k].base=num(x.baseCost,0)||undefined;if(CB[k]){CB[k].d=num(x.damage,CB[k].d);CB[k].i=num(x.interval,CB[k].i)}if(x.icon)CARDS[k].ic=String(x.icon).slice(0,4);if(x.name)CARDS[k].n=String(x.name).slice(0,30)});
  Object.keys(c.enemies||{}).forEach(function(k){var x=c.enemies[k],m=TY[k];if(!m||!x)return;m.hp=num(x.hp,m.hp*CFG.enemy.hp)/CFG.enemy.hp;m.atk=num(x.atk,m.atk*CFG.enemy.atk)/CFG.enemy.atk;m.sp=num(x.speed,m.sp);m.r=num(x.radius,m.r);m.pt=num(x.points,m.pt);if(x.icon)m.e=String(x.icon).slice(0,4)});
  CV="سرور v"+j.version}
 function loadServerCfg(){try{var ac=new AbortController();setTimeout(function(){ac.abort()},4000);
  fetch(CFG.api+"/api/config",{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){applyServer(j);if(state==="start"&&$("start"))startScreen()}).catch(function(){})}catch(e){}}
 loadServerCfg();
-function gameOver(){state="over";var a=saveRec({s:G.s,a:G.a,t:G.tot,k:((G.s-1)*CFG.attacksPerStage+G.a)*1e6+G.tot});
- $("ov").innerHTML="<h1>🐺 گله خورده شد!</h1><p>گرگ‌ها به گوسفندان رسیدند و سگ گله‌بان از پا افتاد.</p><div class='row'><div class='pill'>مرحله "+fa(G.s)+"</div><div class='pill'>حمله "+fa(G.a)+"</div><div class='pill'>⭐ "+fa(G.tot)+" امتیاز</div><div class='pill'>☠️ "+fa(G.kills)+" شکار</div></div>"+recHtml(a)+"<button class='btn' id='start'>بازی دوباره</button>";
+function gameOver(){state="over";if(G.revived){endGame();return}
+ $("ov").innerHTML="<h1>💀 جانت تمام شد!</h1><p>گله در خطره… فقط یک بار می‌توانی با دیدن تبلیغ زنده شوی و با ۵۰٪ جان ادامه دهی.</p><button class='btn' id='revive'>"+(passOn()?"✨ احیا":"📺 احیا با تبلیغ")+"</button><button class='btn dg' id='endrun'>پایان بازی</button>";$("ov").classList.add("on")}
+function tickBt(){var b=$("btb"),t=$("btt");if(b)b.style.width=Math.max(0,G.bt/CFG.breakSeconds*100)+"%";if(t)t.textContent="⏳ "+fa(Math.max(0,Math.ceil(G.bt)))+" ثانیه تا حمله‌ی بعد"}
+function autoGo(){if(free&&!picked&&offer.length)picked=offer[Math.floor(Math.random()*offer.length)];if(free&&picked)G.cd[picked]++;beginAttack()}
+/* ───── نام کاربری و جدول رکورد جهانی ───── */
+var US=lsGet("shep_user",null),lastSub=0,RUN=null;
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
+function api(path,body){var ac=new AbortController();setTimeout(function(){ac.abort()},6000);
+ return fetch(CFG.api+path,{method:body?"POST":"GET",headers:Object.assign(body?{"content-type":"application/json"}:{},US?{authorization:"Bearer "+US.token}:{}),body:body?JSON.stringify(body):undefined,signal:ac.signal}).then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j})})}
+function submitScore(){}
+function reportAttack(){if(!US||!RUN||!G)return;
+ api("/api/run/attack",{runId:RUN,stage:G.s,attack:G.a,kills:G.ak||0,fodder:G.af||0,points:G.tot}).catch(function(e){var c=e&&e.error;if(c==="unauthorized")logout();else if(c==="sequence"||c==="too_fast"||c==="bounds"||c==="points"||c==="no_run")RUN=null})}
+function startRun(){RUN=null;
+ if(!US){newGame();applyBonus(lsGet("shep_bonus",null));lsSet("shep_bonus",null);beginAttack();return}
+ $("ov").innerHTML="<h1>⏳</h1><p>در حال آماده‌سازی…</p>";
+ api("/api/run/start",{}).then(function(j){RUN=j.runId;lsSet("shep_own_srv",j.owned||[]);newGame();applyBonus(j.bonus);beginAttack()})
+ .catch(function(e){if(e&&e.error==="unauthorized"){logout();showAuth("نشست منقضی شد؛ دوباره وارد شو");return}newGame();beginAttack()})}
+function logout(){US=null;RUN=null;lsSet("shep_user",null);lsSet("shep_own_srv",[])}
+function refreshMe(){return US?api("/api/me").then(function(j){lsSet("shep_own_srv",j.owned||[])}).catch(function(e){if(e&&e.error==="unauthorized")logout()}):Promise.resolve()}
+function showHelp(mode){var L=[
+ ["🎯","هدف","گله را از شکارچی‌ها (🦊 🐺 🐻) نگه‌دار. اگر جانِ سگ تمام شود، گوسفندان خورده می‌شوند و بازی تمام می‌شود."],
+ ["👆","کنترل","انگشتت را روی صفحه بکش؛ سگ نرم به همان جهت می‌رود و خودش گاز می‌گیرد."],
+ ["🌾","علوفه","علوفه‌ها خودشان به گله می‌رسند و امتیاز می‌دهند. اگر سگ یا سگ‌یار علوفه را بخورد، جان و امتیاز کم می‌شود. حلقه‌ی قرمز ⚠️ یعنی دست نزن!"],
+ ["⚔️","حمله و مرحله","هر مرحله ۱۰ حمله دارد. با پیشروی، دشمن‌ها بیشتر و قوی‌تر می‌شوند."],
+ ["⏳","بین حمله‌ها","فقط ۹ ثانیه وقت داری. در این فرصت سود پس‌انداز می‌گیری (۵٪) و حداکثر ۳ خرید می‌کنی: ارتقای سگ یا کارت‌ها. کارت‌ها گران‌اند؛ می‌توانی چند حمله امتیاز جمع کنی و بعد خرج کنی."],
+ ["⚡","انرژی","کارت‌ها (🔥 🧶 ⚡ 🐕) فقط وقتی کار می‌کنند که سگ در حرکت باشد. اگر نوار انرژی صفر شود، کارت‌ها خاموش می‌شوند."],
+ ["📺","تبلیغ (اختیاری)","با دیدن یک تبلیغ، "+fa(CFG.adPassMinutes)+" دقیقه بدون تبلیغ دیگر از این‌ها استفاده کن: ⏩ سرعت ۲× و ۳×، ✨ دو برابر شدن امتیاز علوفه و سود پایان همان حمله، 💀 احیا (یک بار در هر بازی). دکمه‌هایشان سمت راست صفحه‌ی بازی است."],
+ ["🎯","اهداف روزانه","هر روز اهداف تازه داری. جایزه‌ها در شروع بازی بعدی اعمال می‌شوند."],
+ ["👤","حساب","با ثبت‌نام، خریدها و رکوردهایت روی سرور می‌مانند و نامت در جدول رکوردها ثبت می‌شود. بدون حساب، رکورد ثبت نمی‌شود."]];
+ var h="<h1>📖 راهنمای بازی</h1>"+L.map(function(r){return"<div class='st' style='align-items:flex-start'><div style='font-size:24px'>"+r[0]+"</div><div class='n' style='font-weight:400;line-height:1.8'><b>"+r[1]+"</b><br>"+r[2]+"</div></div>"}).join("");
+ h+="<p style='color:var(--gold)'>اگر این صفحه را ببندی یا دیگر نشانش ندهی، هر وقت خواستی از منوی اصلی بازی، دکمه‌ی «📖 راهنمای بازی» دوباره آن را باز می‌کند.</p>";
+ if(mode==="start")h+="<label style='font-size:14px;display:flex;gap:8px;align-items:center'><input type='checkbox' id='hoff'> دیگر این صفحه را قبل از شروع نشان نده</label><button class='btn' id='helpgo'>متوجه شدم، شروع بازی ▶</button><button class='btn dg' id='back'>بازگشت به منو</button>";
+ else h+="<button class='btn' id='back'>بازگشت</button>";
+ $("ov").innerHTML=h;$("ov").classList.add("on");$("ov").scrollTop=0}
+function showAuth(msg){var f="width:100%;max-width:320px;padding:10px;border-radius:10px;border:1px solid #5d7a45;background:#0e170a;color:#fff8e8;font:inherit;text-align:center";
+ $("ov").innerHTML="<h1>👤 حساب بازیکن</h1><p>با نام کاربری و رمز، خریدها و رکوردهایت روی سرور ذخیره می‌شوند و با پاک شدن داده‌ی مرورگر از بین نمی‌روند.</p>"+(msg?"<p style='color:#ff8a7a'>"+msg+"</p>":"")+
+ "<input id='un' maxlength='16' placeholder='نام کاربری' style='"+f+"'><input id='pw' type='password' placeholder='رمز عبور (حداقل ۶ حرف)' style='"+f+"'><div class='row' style='justify-content:center'><button class='btn' id='login'>ورود</button><button class='btn' id='reg' style='background:linear-gradient(#9be37a,#5ebd3c);box-shadow:0 5px 0 #327a1d'>ساخت حساب</button></div><button class='btn dg' id='back'>بازگشت</button>";$("ov").classList.add("on")}
+function showAccount(){var o=owned();$("ov").innerHTML="<h1>👤 "+esc(US.name)+"</h1><p>کارت‌های خریداری‌شده: "+(o.length?o.map(function(k){return CARDS[k]?CARDS[k].ic:k}).join(" "):"هنوز چیزی نخریده‌ای")+"</p><button class='btn dg' id='logout'>خروج از حساب</button><button class='btn' id='back'>بازگشت</button>";$("ov").classList.add("on")}
+function authDo(kind){var nm=$("un").value.trim(),pw=$("pw").value;
+ if(!/^[A-Za-z0-9_\u0600-\u06FF]{3,16}$/.test(nm)){showAuth("نام باید ۳ تا ۱۶ حرف، عدد یا _ باشد");return}
+ if(pw.length<6){showAuth("رمز باید حداقل ۶ حرف باشد");return}
+ api(kind==="reg"?"/api/register":"/api/login",{username:nm,password:pw}).then(function(j){US={name:j.username,token:j.token};lsSet("shep_user",US);return refreshMe()}).then(startScreen)
+ .catch(function(e){var m={taken:"این نام قبلاً گرفته شده",invalid:"نام معتبر نیست",weak_password:"رمز باید حداقل ۶ حرف باشد",bad_login:"نام کاربری یا رمز اشتباه است",too_many:"تلاش‌های زیاد؛ ۱۰ دقیقه بعد دوباره امتحان کن"};showAuth((e&&m[e.error])||"اتصال به سرور برقرار نشد")})}
+function showUser(msg){$("ov").innerHTML="<h1>👤 نام کاربری</h1><p>یک نام یکتا انتخاب کن (۳ تا ۱۶ حرف، عدد یا _). رکوردها با همین نام ثبت می‌شوند و بعداً قابل تغییر نیست.</p>"+(msg?"<p style='color:#ff8a7a'>"+msg+"</p>":"")+"<input id='un' maxlength='16' placeholder='نام کاربری' style='width:100%;max-width:320px;padding:10px;border-radius:10px;border:1px solid #5d7a45;background:#0e170a;color:#fff8e8;font:inherit;text-align:center'><button class='btn' id='reg'>ثبت</button><button class='btn dg' id='back'>بازگشت</button>";$("ov").classList.add("on")}
+function showBoard(){$("ov").innerHTML="<h1>🏆 رکوردها</h1><p>در حال دریافت…</p>";$("ov").classList.add("on");
+ api("/api/leaderboard").then(function(j){var me=US&&US.name;$("ov").innerHTML="<h1>🏆 رکوردهای جهانی</h1>"+(j.records.length?j.records.map(function(r,i){var d=new Date(String(r.at).replace(" ","T")+"Z");
+  return"<div class='st' style='"+(r.username===me?"border:2px solid var(--gold)":"")+"'><div style='min-width:28px;font-weight:800'>"+fa(i+1)+"</div><div class='n'>"+esc(r.username)+"<small>مرحله "+fa(r.stage)+" · حمله "+fa(r.attack)+" · ⭐ "+fa(r.points)+"</small></div><small style='opacity:.7'>"+d.toLocaleDateString("fa-IR")+"</small></div>"}).join(""):"<p>هنوز رکوردی ثبت نشده</p>")+"<button class='btn' id='back'>بازگشت</button>"})
+ .catch(function(){$("ov").innerHTML="<h1>🏆 رکوردها</h1><p>اتصال به سرور برقرار نشد. این بخش فقط در نسخه‌ی اصلی بازی (روی ورکر) کار می‌کند.</p><button class='btn' id='back'>بازگشت</button>"})}
+function endGame(){state="over";submitScore();var a=saveRec({s:G.s,a:G.a,t:G.tot,k:((G.s-1)*CFG.attacksPerStage+G.a)*1e6+G.tot});
+ $("ov").innerHTML="<h1>🐺 گله خورده شد!</h1><p>گرگ‌ها به گوسفندان رسیدند و سگ گله‌بان از پا افتاد.</p><div class='row'><div class='pill'>مرحله "+fa(G.s)+"</div><div class='pill'>حمله "+fa(G.a)+"</div><div class='pill'>⭐ "+fa(G.tot)+" امتیاز</div><div class='pill'>☠️ "+fa(G.kills)+" شکار</div></div>"+recHtml(a)+"<button class='btn' id='restart'>بازی دوباره</button>";
  $("ov").classList.add("on")}
-function startScreen(){$("ov").innerHTML="<h1>🐕 سگ گله‌بان</h1><p>انگشتت را بکش؛ سگ روان به همان جهت می‌رود.<br>شکارچی‌ها را شکار کن، اما بگذار علوفه‌ها به گله برسند.<br>⚠️ به علوفه دست نزن! خوردنش از جان و امتیاز کم می‌کند.<br>🌾 علوفه باید به گله برسد · ⭐ با امتیاز کارت‌های گران بخر یا پس‌انداز کن</p>"+"<p style='font-size:12px;opacity:.6'>تنظیمات بازی: "+CV+"</p>"+recHtml(recs())+"<button class='btn' id='start'>شروع</button><button class='btn' id='shop' style='background:linear-gradient(#9be37a,#5ebd3c);box-shadow:0 5px 0 #327a1d;color:#10300a'>🛒 فروشگاه کارت‌ها</button><button class='btn' id='quests' style='background:linear-gradient(#8fd3ff,#4aa3e0);box-shadow:0 5px 0 #26709e;color:#06243a'>🎯 اهداف امروز</button>"}
-function showShop(){var own=owned();$("ov").innerHTML="<h1>🛒 فروشگاه کارت‌ها</h1><p>کارت را یک‌بار بخر؛ از اول هر بازی با سطح ۱ همراهته.<br>سقف خرید: "+fa(own.length)+" از "+fa(CFG.maxPaidCards)+" کارت<br><small style='opacity:.7'>نسخه آزمایشی: پرداخت واقعی بعد از اتصال به درگاه فعال می‌شود</small></p>"+Object.keys(CARDS).map(function(k){var c=CARDS[k],o=own.indexOf(k)>=0;return"<div class='st'><div style='font-size:28px'>"+c.ic+"</div><div class='n'>"+c.n+"<small>"+c.d(1)+"</small></div><button data-b='"+k+"' "+(o||own.length>=CFG.maxPaidCards?"disabled":"")+">"+(o?"✔ خریداری شد":fa(CFG.iap[k])+" تومان")+"</button></div>"}).join("")+"<button class='btn' id='back'>بازگشت</button>";$("ov").classList.add("on")}
-function buyCard(k){/* TODO: جایگزین با SDK پرداخت */var o=owned();if(o.indexOf(k)<0&&o.length<CFG.maxPaidCards){o.push(k);setOwned(o);newGame()}showShop()}
+function startScreen(){$("ov").innerHTML="<h1>🐕 سگ گله‌بان</h1><p>انگشتت را بکش؛ سگ روان به همان جهت می‌رود.<br>⚡ کارت‌ها فقط وقتی کار می‌کنند که سگ در حرکت باشد.<br>شکارچی‌ها را شکار کن، اما بگذار علوفه‌ها به گله برسند.<br>⚠️ به علوفه دست نزن! خوردنش از جان و امتیاز کم می‌کند.<br>🌾 علوفه باید به گله برسد · ⭐ با امتیاز کارت‌های گران بخر یا پس‌انداز کن</p>"+"<p style='font-size:12px;opacity:.6'>تنظیمات بازی: "+CV+"</p>"+recHtml(recs())+"<button class='btn' id='start'>شروع</button><button class='btn' id='shop' style='background:linear-gradient(#9be37a,#5ebd3c);box-shadow:0 5px 0 #327a1d;color:#10300a'>🛒 فروشگاه کارت‌ها</button><button class='btn' id='quests' style='background:linear-gradient(#8fd3ff,#4aa3e0);box-shadow:0 5px 0 #26709e;color:#06243a'>🎯 اهداف امروز</button><button class='btn' id='board' style='background:linear-gradient(#ffe38a,#e8b83a);box-shadow:0 5px 0 #8a6a12;color:#3a2a00'>🏆 جدول رکوردها</button><button class='btn' id='help' style='background:#3b5a2c;box-shadow:0 5px 0 #243b1a;color:#fff8e8;font-size:14px'>📖 راهنمای بازی</button><button class='btn' id='user' style='background:#3b5a2c;box-shadow:0 5px 0 #243b1a;color:#fff8e8;font-size:14px'>👤 "+(US?esc(US.name):"ورود / ثبت‌نام")+"</button>"}
+function showShop(msg){var own=owned();$("ov").innerHTML="<h1>🛒 فروشگاه کارت‌ها</h1>"+(msg?"<p style='color:#ff8a7a'>"+msg+"</p>":"")+"<p>کارت را یک‌بار بخر؛ از اول هر بازی با سطح ۱ همراهته.<br>سقف خرید: "+fa(own.length)+" از "+fa(CFG.maxPaidCards)+" کارت<br><small style='opacity:.7'>نسخه آزمایشی: پرداخت واقعی بعد از اتصال به درگاه فعال می‌شود</small></p>"+Object.keys(CARDS).map(function(k){var c=CARDS[k],o=own.indexOf(k)>=0;return"<div class='st'><div style='font-size:28px'>"+c.ic+"</div><div class='n'>"+c.n+"<small>"+c.d(1)+"</small></div><button data-b='"+k+"' "+(o||own.length>=CFG.maxPaidCards?"disabled":"")+">"+(o?"✔ خریداری شد":fa(CFG.iap[k])+" تومان")+"</button></div>"}).join("")+"<button class='btn' id='back'>بازگشت</button>";$("ov").classList.add("on")}
+function buyCard(k){/* TODO: جایگزین با پرداخت واقعی (تأیید رسید روی سرور) */
+ if(!US){showAuth("برای خرید باید وارد حساب شوی تا خریدها روی سرور ذخیره شوند");return}
+ api("/api/purchase/test",{sku:k}).then(function(j){lsSet("shep_own_srv",j.owned);showShop()}).catch(function(e){var c=e&&e.error;if(c==="unauthorized"){logout();showAuth("نشست منقضی شد؛ دوباره وارد شو");return}showShop(c==="payments_disabled"?"پرداخت هنوز فعال نیست":c==="limit"?"سقف خرید پر شده است":"اتصال به سرور برقرار نشد")})}
 /* ───── ورودی ───── */
 function pt(ev){var r=cv.getBoundingClientRect();return{x:(ev.clientX-r.left-W/2)/K,y:(ev.clientY-r.top-H/2)/K}}
 var joy=null;
@@ -301,10 +377,10 @@ function draw(t){
  SH.forEach(function(s){shadow(s.x,s.y,9);em("🐑",s.x,s.y-(s.hop>0?Math.abs(Math.sin(s.hop*20))*5:0),21,s.tx>s.x)});
  E.slice().sort(function(a,b){return a.y-b.y}).forEach(function(e){shadow(e.x,e.y,e.r);em(e.m.e,e.x,e.y+Math.sin(t*10+e.x)*1,e.r*2.3,e.face>0,e.fl>0?.55:1);
   if(e.hp<e.max){g.fillStyle="rgba(0,0,0,.5)";g.fillRect(e.x-10,e.y-e.r-9,20,3);g.fillStyle="#ff5a4d";g.fillRect(e.x-10,e.y-e.r-9,20*Math.max(0,e.hp/e.max),3)}});
- HP.forEach(function(h){shadow(h.x,h.y,8);em("🐕",h.x,h.y,19,h.face>0,.9)});
+ HP.forEach(function(h){shadow(h.x,h.y,8);em("🐕",h.x,h.y,19,h.face>0,dog.en>0?.9:.4)});
  shadow(dog.x,dog.y,11);if(dog.sick>0){g.fillStyle="rgba(120,255,90,.35)";g.beginPath();g.arc(dog.x,dog.y,19,0,7);g.fill()}
  em("🐕",dog.x,dog.y+Math.sin(t*14)*(dog.moving?1.5:.4),26,dog.face>0,dog.fl>0?.5:1);if(dog.sick>0)em("🤢",dog.x,dog.y-24-Math.sin(t*10)*2,16);
- if(G.cd.fire){var n=G.cd.fire+1;for(var o=0;o<n;o++){var a=orbA+o*6.283/n;em("🔥",dog.x+Math.cos(a)*36,dog.y+Math.sin(a)*36,16)}}
+ if(G.cd.fire){var n=G.cd.fire+1;for(var o=0;o<n;o++){var a=orbA+o*6.283/n;em("🔥",dog.x+Math.cos(a)*36,dog.y+Math.sin(a)*36,16,false,dog.en>0?1:.3)}}
  PR.forEach(function(p){em("🧶",p.x,p.y,11)});
  BO.forEach(function(b){g.strokeStyle="rgba(180,230,255,"+b.t*4+")";g.lineWidth=2.5;g.beginPath();var x=b.x,y=-HH()-10;g.moveTo(x,y);var seg=8;for(var i=1;i<=seg;i++){g.lineTo(x+(Math.random()-.5)*14,y+(b.y-y)*i/seg)}g.stroke();em("⚡",b.x,b.y,22)});
  g.textAlign="center";g.textBaseline="middle";
@@ -312,10 +388,9 @@ function draw(t){
  g.setTransform(D,0,0,D,0,0);if(joy){g.strokeStyle="rgba(255,255,255,.45)";g.lineWidth=2;g.beginPath();g.arc(joy.ox,joy.oy,34,0,7);g.stroke();g.fillStyle="rgba(255,255,255,.4)";g.beginPath();var kx=joy.cx-joy.ox,ky=joy.cy-joy.oy,kl=Math.hypot(kx,ky),kk=kl>34?34/kl:1;g.arc(joy.ox+kx*kk,joy.oy+ky*kk,15,0,7);g.fill()}
 }
 var last=0;
-function loop(ts){requestAnimationFrame(loop);var dt=Math.min(.05,(ts-last)/1000||0);last=ts;for(var z=0;z<GS&&state==="play";z++)update(dt);draw(ts/1000)}
+function loop(ts){requestAnimationFrame(loop);var dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(GS>1&&!passOn())GS=1;if(state==="between"&&G.bt>0){G.bt-=dt;tickBt();if(G.bt<=0)autoGo()}for(var z=0;z<GS&&state==="play";z++)update(dt);draw(ts/1000)}
 newGame();startScreen();requestAnimationFrame(loop);
 })();
 </script>
 </body>
 </html>
-
