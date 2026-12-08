@@ -4,16 +4,25 @@ import { ADMIN_HTML } from "./admin.js";
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, OPTIONS",
-  "access-control-allow-headers": "content-type"
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type, authorization"
 };
 
 let ready = null;
 function init(env) {
   if (!ready) {
-    ready = env.DB.prepare(
-      "CREATE TABLE IF NOT EXISTS configs (version INTEGER PRIMARY KEY AUTOINCREMENT, json TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', published INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')))"
-    ).run().catch((e) => { ready = null; throw e; });
+    ready = env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS configs (version INTEGER PRIMARY KEY AUTOINCREMENT, json TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', published INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, pass_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS purchases (user_id INTEGER NOT NULL, sku TEXT NOT NULL, source TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, sku))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS bonus (user_id INTEGER PRIMARY KEY, pts INTEGER NOT NULL DEFAULT 0, cards TEXT NOT NULL DEFAULT '{}')"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, started_ms INTEGER NOT NULL, last_ms INTEGER NOT NULL, stage INTEGER NOT NULL DEFAULT 0, attack INTEGER NOT NULL DEFAULT 0, points INTEGER NOT NULL DEFAULT 0, valid INTEGER NOT NULL DEFAULT 1)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS records (user_id INTEGER PRIMARY KEY, stage INTEGER NOT NULL, attack INTEGER NOT NULL, points INTEGER NOT NULL, k INTEGER NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS qprogress (user_id INTEGER NOT NULL, qday TEXT NOT NULL, qid TEXT NOT NULL, value INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, qday, qid))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, t INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_records_k ON records(k DESC)")
+    ]).catch((e) => { ready = null; throw e; });
   }
   return ready;
 }
@@ -122,6 +131,192 @@ async function admin(request, env, path) {
   return json({ error: "not found" }, 404);
 }
 
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async (text) => hex(await crypto.subtle.digest("SHA-256", enc.encode(text)));
+function randomHex(n = 32) { const a = new Uint8Array(n); crypto.getRandomValues(a); return hex(a); }
+async function hashPassword(pw, salt) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000 }, key, 256));
+}
+async function readJson(request) {
+  const t = await request.text();
+  if (t.length > 4000) throw new Error("too large");
+  return JSON.parse(t);
+}
+
+const NAME_RE = /^[\p{L}\p{N}_]{3,16}$/u;
+const SKUS = ["pack", "shield", "fire", "bolt", "wool"];
+const MAX_PAID = 2, BONUS_CAP = 250, MIN_ATTACK_MS = 5000, ATTACKS_PER_STAGE = 10;
+// Must match the game: enemies per attack
+const enemyCount = (s, a) => 4 + Math.floor((s - 1) * 1.5) + Math.floor(a * 0.8);
+
+function todayInfo(config) {
+  const off = Number(config.timezoneOffsetMinutes ?? 210);
+  const local = new Date(Date.now() + off * 60000);
+  const day = DAYS[local.getUTCDay()];
+  const next = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1) - off * 60000);
+  return { date: local.toISOString().slice(0, 10), day, resetsAt: next.toISOString(), quests: (config.quests && config.quests[day]) || [] };
+}
+
+async function newSession(env, userId) {
+  const token = randomHex(32);
+  await env.DB.prepare("INSERT INTO sessions (token_hash, user_id) VALUES (?1, ?2)").bind(await sha256(token), userId).run();
+  return token;
+}
+async function authUser(request, env) {
+  const h = request.headers.get("authorization") || "";
+  const t = h.startsWith("Bearer ") ? h.slice(7) : "";
+  if (!t) return null;
+  return await env.DB.prepare(
+    "SELECT a.id AS id, a.username AS username FROM sessions s JOIN accounts a ON a.id = s.user_id WHERE s.token_hash = ?1"
+  ).bind(await sha256(t)).first();
+}
+async function ownedOf(env, uid) {
+  const r = await env.DB.prepare("SELECT sku FROM purchases WHERE user_id = ?1").bind(uid).all();
+  return r.results.map((x) => x.sku);
+}
+async function bonusOf(env, uid) {
+  const r = await env.DB.prepare("SELECT pts, cards FROM bonus WHERE user_id = ?1").bind(uid).first();
+  return r ? { pts: r.pts, cards: JSON.parse(r.cards || "{}") } : { pts: 0, cards: {} };
+}
+
+async function register(request, env) {
+  let b;
+  try { b = await readJson(request); } catch (e) { return json({ error: "invalid" }, 400, CORS); }
+  const name = String(b.username || "").normalize("NFKC").trim();
+  const pw = String(b.password || "");
+  if (!NAME_RE.test(name)) return json({ error: "invalid" }, 400, CORS);
+  if (pw.length < 6 || pw.length > 100) return json({ error: "weak_password" }, 400, CORS);
+  const salt = randomHex(16);
+  let res;
+  try {
+    res = await env.DB.prepare("INSERT INTO accounts (username, username_key, salt, pass_hash) VALUES (?1, ?2, ?3, ?4)")
+      .bind(name, name.toLowerCase(), salt, await hashPassword(pw, salt)).run();
+  } catch (e) {
+    if (String(e && e.message).includes("UNIQUE")) return json({ error: "taken" }, 409, CORS);
+    throw e;
+  }
+  return json({ username: name, token: await newSession(env, res.meta.last_row_id) }, 200, CORS);
+}
+
+async function login(request, env) {
+  let b;
+  try { b = await readJson(request); } catch (e) { return json({ error: "invalid" }, 400, CORS); }
+  const key = String(b.username || "").normalize("NFKC").trim().toLowerCase();
+  const ak = key + "|" + (request.headers.get("cf-connecting-ip") || "?");
+  const now = Date.now();
+  const at = await env.DB.prepare("SELECT n, t FROM attempts WHERE k = ?1").bind(ak).first();
+  if (at && now - at.t < 600000 && at.n >= 8) return json({ error: "too_many" }, 429, CORS);
+  const u = await env.DB.prepare("SELECT id, username, salt, pass_hash FROM accounts WHERE username_key = ?1").bind(key).first();
+  const ok = u && safeEqual(await hashPassword(String(b.password || ""), u.salt), u.pass_hash);
+  if (!ok) {
+    await env.DB.prepare(
+      "INSERT INTO attempts (k, n, t) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ?2 - attempts.t >= 600000 THEN 1 ELSE attempts.n + 1 END, t = CASE WHEN ?2 - attempts.t >= 600000 THEN ?2 ELSE attempts.t END"
+    ).bind(ak, now).run();
+    return json({ error: "bad_login" }, 401, CORS);
+  }
+  await env.DB.prepare("DELETE FROM attempts WHERE k = ?1").bind(ak).run();
+  return json({ username: u.username, token: await newSession(env, u.id) }, 200, CORS);
+}
+
+async function testPurchase(request, env, user) {
+  if (env.ALLOW_TEST_PURCHASES !== "1") return json({ error: "payments_disabled" }, 403, CORS);
+  let b;
+  try { b = await readJson(request); } catch (e) { return json({ error: "invalid" }, 400, CORS); }
+  if (!SKUS.includes(b.sku)) return json({ error: "invalid" }, 400, CORS);
+  const owned = await ownedOf(env, user.id);
+  if (!owned.includes(b.sku)) {
+    if (owned.length >= MAX_PAID) return json({ error: "limit" }, 409, CORS);
+    await env.DB.prepare("INSERT OR IGNORE INTO purchases (user_id, sku, source) VALUES (?1, ?2, 'test')").bind(user.id, b.sku).run();
+  }
+  return json({ owned: await ownedOf(env, user.id) }, 200, CORS);
+}
+
+async function runStart(env, user) {
+  const id = randomHex(12), now = Date.now();
+  const bonus = await bonusOf(env, user.id);
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO runs (id, user_id, started_ms, last_ms) VALUES (?1, ?2, ?3, ?3)").bind(id, user.id, now),
+    env.DB.prepare("DELETE FROM bonus WHERE user_id = ?1").bind(user.id)
+  ]);
+  return json({ runId: id, owned: await ownedOf(env, user.id), bonus }, 200, CORS);
+}
+
+// The server never trusts a total from the client. Every finished attack is reported and checked:
+// right order, minimum real time, enemy-count limit, and a points ceiling. Records and daily-goal
+// progress come only from reports that pass these checks.
+async function runAttack(request, env, user) {
+  let b;
+  try { b = await readJson(request); } catch (e) { return json({ error: "invalid" }, 400, CORS); }
+  const stage = Number(b.stage), attack = Number(b.attack), kills = Number(b.kills), fodder = Number(b.fodder), points = Number(b.points);
+  if (![stage, attack, kills, fodder, points].every(Number.isInteger)) return json({ error: "invalid" }, 400, CORS);
+  const run = await env.DB.prepare("SELECT * FROM runs WHERE id = ?1 AND user_id = ?2 AND valid = 1").bind(String(b.runId || ""), user.id).first();
+  if (!run) return json({ error: "no_run" }, 404, CORS);
+  const fail = async (why) => {
+    await env.DB.prepare("UPDATE runs SET valid = 0 WHERE id = ?1").bind(run.id).run();
+    return json({ error: why }, 422, CORS);
+  };
+  const exp = run.attack === 0 ? [1, 1] : run.attack >= ATTACKS_PER_STAGE ? [run.stage + 1, 1] : [run.stage, run.attack + 1];
+  const now = Date.now();
+  if (stage !== exp[0] || attack !== exp[1]) return fail("sequence");
+  if (now - run.last_ms < MIN_ATTACK_MS) return fail("too_fast");
+  if (kills < 0 || kills > enemyCount(stage, attack) || fodder < 0 || fodder > 4) return fail("bounds");
+
+  const { config } = await getPublished(env);
+  const eco = config.economy || {}, en = Object.values(config.enemies || {});
+  const topPts = attack <= 5
+    ? Math.max(1, ...["fox", "wolf"].map((k) => Number(config.enemies && config.enemies[k] && config.enemies[k].points) || 1))
+    : Math.max(3, ...en.map((e) => Number(e.points) || 0));
+  const perKill = Math.ceil(Number(eco.killPoints || 5) * (1 + 0.1 * (stage - 1)) * topPts) + 1;
+  const perFodder = Math.round(Number(eco.fodderPoints || 10) * (1 + 0.2 * (stage - 1))) * 2;
+  const gain = points - run.points;
+  if (gain < 0 || gain > kills * perKill + fodder * perFodder) return fail("points");
+
+  const k = ((stage - 1) * ATTACKS_PER_STAGE + attack) * 1e9 + points;
+  const t = todayInfo(config);
+  const stmts = [
+    env.DB.prepare("UPDATE runs SET stage = ?2, attack = ?3, points = ?4, last_ms = ?5 WHERE id = ?1").bind(run.id, stage, attack, points, now),
+    env.DB.prepare(
+      "INSERT INTO records (user_id, stage, attack, points, k, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, datetime('now')) " +
+      "ON CONFLICT(user_id) DO UPDATE SET stage = excluded.stage, attack = excluded.attack, points = excluded.points, k = excluded.k, updated_at = datetime('now') WHERE excluded.k > records.k"
+    ).bind(user.id, stage, attack, points, k)
+  ];
+  for (const q of t.quests) {
+    if (q.type === "kills" || q.type === "fodder_delivered") {
+      const v = q.type === "kills" ? kills : fodder;
+      stmts.push(env.DB.prepare("INSERT INTO qprogress (user_id, qday, qid, value) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, qday, qid) DO UPDATE SET value = value + excluded.value").bind(user.id, t.date, q.id, v));
+    } else if (q.type === "reach_stage") {
+      stmts.push(env.DB.prepare("INSERT INTO qprogress (user_id, qday, qid, value) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, qday, qid) DO UPDATE SET value = MAX(value, excluded.value)").bind(user.id, t.date, q.id, stage));
+    }
+  }
+  await env.DB.batch(stmts);
+  return json({ ok: true }, 200, CORS);
+}
+
+async function claimQuest(request, env, user) {
+  let b;
+  try { b = await readJson(request); } catch (e) { return json({ error: "invalid" }, 400, CORS); }
+  const { config } = await getPublished(env);
+  const t = todayInfo(config);
+  const q = t.quests.find((x) => x.id === String(b.id));
+  if (!q) return json({ error: "no_quest" }, 404, CORS);
+  const r = await env.DB.prepare("UPDATE qprogress SET claimed = 1 WHERE user_id = ?1 AND qday = ?2 AND qid = ?3 AND claimed = 0 AND value >= ?4")
+    .bind(user.id, t.date, q.id, q.target).run();
+  if (!r.meta.changes) return json({ error: "not_ready" }, 409, CORS);
+  const rw = q.reward || {};
+  if (rw.type === "points") {
+    await env.DB.prepare("INSERT INTO bonus (user_id, pts, cards) VALUES (?1, MIN(?2, ?3), '{}') ON CONFLICT(user_id) DO UPDATE SET pts = MIN(?3, pts + ?2)")
+      .bind(user.id, Math.max(0, Math.floor(Number(rw.amount) || 0)), BONUS_CAP).run();
+  } else if (rw.type === "card_level" && SKUS.includes(rw.card)) {
+    const cur = await bonusOf(env, user.id);
+    cur.cards[rw.card] = (cur.cards[rw.card] || 0) + 1;
+    await env.DB.prepare("INSERT INTO bonus (user_id, pts, cards) VALUES (?1, 0, ?2) ON CONFLICT(user_id) DO UPDATE SET cards = excluded.cards")
+      .bind(user.id, JSON.stringify(cur.cards)).run();
+  }
+  return json({ ok: true, bonus: await bonusOf(env, user.id) }, 200, CORS);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -145,15 +340,37 @@ export default {
 
       if (path === "/api/quests/today" && request.method === "GET") {
         const { config } = await getPublished(env);
-        const off = Number(config.timezoneOffsetMinutes ?? 210);
-        const local = new Date(Date.now() + off * 60000);
-        const day = DAYS[local.getUTCDay()];
-        const next = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1) - off * 60000);
-        return json(
-          { date: local.toISOString().slice(0, 10), day, resetsAt: next.toISOString(), quests: (config.quests && config.quests[day]) || [] },
-          200,
-          { ...CORS, "cache-control": "public, max-age=60" }
-        );
+        const t = todayInfo(config);
+        const user = await authUser(request, env);
+        if (!user) return json(t, 200, { ...CORS, "cache-control": "public, max-age=60" });
+        const r = await env.DB.prepare("SELECT qid, value, claimed FROM qprogress WHERE user_id = ?1 AND qday = ?2").bind(user.id, t.date).all();
+        const progress = {}, claimed = {};
+        for (const x of r.results) { progress[x.qid] = x.value; if (x.claimed) claimed[x.qid] = 1; }
+        return json({ ...t, progress, claimed }, 200, { ...CORS, "cache-control": "private, no-store" });
+      }
+
+      if (path === "/api/register" && request.method === "POST") return await register(request, env);
+      if (path === "/api/login" && request.method === "POST") return await login(request, env);
+
+      if (path === "/api/leaderboard" && request.method === "GET") {
+        const r = await env.DB.prepare(
+          "SELECT a.username AS username, s.stage AS stage, s.attack AS attack, s.points AS points, s.updated_at AS at FROM records s JOIN accounts a ON a.id = s.user_id ORDER BY s.k DESC LIMIT 100"
+        ).all();
+        return json({ records: r.results }, 200, { ...CORS, "cache-control": "public, max-age=30" });
+      }
+
+      if (["/api/me", "/api/purchase/test", "/api/run/start", "/api/run/attack", "/api/quests/claim"].includes(path)) {
+        const user = await authUser(request, env);
+        if (!user) return json({ error: "unauthorized" }, 401, CORS);
+        if (path === "/api/me" && request.method === "GET") {
+          return json({ username: user.username, owned: await ownedOf(env, user.id), bonus: await bonusOf(env, user.id) }, 200, { ...CORS, "cache-control": "private, no-store" });
+        }
+        if (request.method === "POST") {
+          if (path === "/api/purchase/test") return await testPurchase(request, env, user);
+          if (path === "/api/run/start") return await runStart(env, user);
+          if (path === "/api/run/attack") return await runAttack(request, env, user);
+          if (path === "/api/quests/claim") return await claimQuest(request, env, user);
+        }
       }
 
       if (path.startsWith("/api/admin")) return await admin(request, env, path);
