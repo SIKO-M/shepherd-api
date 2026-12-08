@@ -5,6 +5,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "assets": { "directory": "./public" },
+  "vars": { "ALLOW_TEST_PURCHASES": "1" },
   "d1_databases": [
     { "binding": "DB", "database_name": "shepherd-db" }
   ],
