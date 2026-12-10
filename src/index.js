@@ -25,7 +25,10 @@ function init(env) {
       env.DB.prepare("CREATE TABLE IF NOT EXISTS progress (user_id INTEGER PRIMARY KEY, maxdiff INTEGER NOT NULL DEFAULT 1)"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS runs2 (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, diff INTEGER NOT NULL, started_ms INTEGER NOT NULL, last_ms INTEGER NOT NULL, stage INTEGER NOT NULL DEFAULT 0, attack INTEGER NOT NULL DEFAULT 0, points INTEGER NOT NULL DEFAULT 0, valid INTEGER NOT NULL DEFAULT 1)"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS rec2 (user_id INTEGER PRIMARY KEY, diff INTEGER NOT NULL, stage INTEGER NOT NULL, attack INTEGER NOT NULL, points INTEGER NOT NULL, k INTEGER NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))"),
-      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_rec2_k ON rec2(k DESC)")
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_rec2_k ON rec2(k DESC)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS wallet (user_id INTEGER PRIMARY KEY, diamonds INTEGER NOT NULL DEFAULT 0, dia_claim_ms INTEGER NOT NULL DEFAULT 0, pts_claim_ms INTEGER NOT NULL DEFAULT 0)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS music_unlocks (user_id INTEGER NOT NULL, track TEXT NOT NULL, until_ms INTEGER NOT NULL, PRIMARY KEY (user_id, track))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS stage_rewards (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, stage INTEGER NOT NULL, PRIMARY KEY (user_id, diff, stage))")
     ]).catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -154,7 +157,21 @@ const CARD_SKUS = ["pack", "shield", "fire", "bolt", "wool"];
 const SKUS = [...CARD_SKUS, "skin_pup", "skin_guide", "skin_poodle"];
 const MAX_PAID = 2, BONUS_CAP = 250, MIN_ATTACK_MS = 5000, ATTACKS_PER_STAGE = 10;
 // Must match the game: enemies per attack
-const enemyCount = (s, a) => Math.min(36, 4 + Math.floor((s - 1) * 1.5) + Math.floor(a * 0.8));
+const enemyCount = (s, a) => a === 9 ? Math.min(12, 3 + Math.floor(s / 10)) : a === 10 ? Math.min(36, 6 + Math.floor((s - 1) * 1.2)) : Math.min(36, 4 + Math.floor((s - 1) * 1.5) + Math.floor(a * 0.8));
+const HOUR = 3600000;
+const shopOf = (c) => c.shop || DEFAULT_CONFIG.shop;
+const musicOf = (c) => c.music || DEFAULT_CONFIG.music;
+async function ensureWallet(env, uid) { await env.DB.prepare("INSERT OR IGNORE INTO wallet (user_id) VALUES (?1)").bind(uid).run(); }
+async function walletOf(env, uid) { await ensureWallet(env, uid); return await env.DB.prepare("SELECT diamonds, dia_claim_ms, pts_claim_ms FROM wallet WHERE user_id = ?1").bind(uid).first(); }
+async function addDiamonds(env, uid, n) { await ensureWallet(env, uid); await env.DB.prepare("UPDATE wallet SET diamonds = diamonds + ?2 WHERE user_id = ?1").bind(uid, n).run(); }
+async function claimsOf(env, uid, eco) {
+  const w = await walletOf(env, uid);
+  return { dia: w.dia_claim_ms + (Number(eco.diaAdHours) || 12) * HOUR, pts: w.pts_claim_ms + (Number(eco.ptsAdHours) || 6) * HOUR };
+}
+async function musicMap(env, uid) {
+  const r = await env.DB.prepare("SELECT track, until_ms FROM music_unlocks WHERE user_id = ?1 AND until_ms > ?2").bind(uid, Date.now()).all();
+  const m = {}; for (const x of r.results) m[x.track] = x.until_ms; return m;
+}
 
 function todayInfo(config) {
   const off = Number(config.timezoneOffsetMinutes ?? 210);
@@ -225,17 +242,64 @@ async function login(request, env) {
   return json({ username: u.username, token: await newSession(env, u.id) }, 200, CORS);
 }
 
+// Diamond packs. TEST MODE ONLY: replace with verified payment receipts before launch.
 async function testPurchase(request, env, user) {
   if (env.ALLOW_TEST_PURCHASES !== "1") return json({ error: "payments_disabled" }, 403, CORS);
   let b;
   try { b = await readJson(request); } catch (e) { return json({ error: "invalid" }, 400, CORS); }
-  if (!SKUS.includes(b.sku)) return json({ error: "invalid" }, 400, CORS);
+  const { config } = await getPublished(env);
+  const pack = (shopOf(config).packs || []).find((p) => p.id === b.sku);
+  if (!pack) return json({ error: "invalid" }, 400, CORS);
+  await addDiamonds(env, user.id, Number(pack.dia));
+  return json({ diamonds: (await walletOf(env, user.id)).diamonds }, 200, CORS);
+}
+
+async function shopBuy(request, env, user) {
+  let b;
+  try { b = await readJson(request); } catch (e) { return json({ error: "invalid" }, 400, CORS); }
+  const { config } = await getPublished(env);
+  const shop = shopOf(config), sku = String(b.sku || "");
+  const isCard = CARD_SKUS.includes(sku);
+  const price = Number(isCard ? (shop.cards || {})[sku] : (shop.skins || {})[sku]);
+  if (!(price > 0)) return json({ error: "invalid" }, 400, CORS);
   const owned = await ownedOf(env, user.id);
-  if (!owned.includes(b.sku)) {
-    if (CARD_SKUS.includes(b.sku) && owned.filter((x) => CARD_SKUS.includes(x)).length >= MAX_PAID) return json({ error: "limit" }, 409, CORS);
-    await env.DB.prepare("INSERT OR IGNORE INTO purchases (user_id, sku, source) VALUES (?1, ?2, 'test')").bind(user.id, b.sku).run();
+  if (owned.includes(sku)) return json({ error: "owned" }, 409, CORS);
+  if (isCard && owned.filter((x) => CARD_SKUS.includes(x)).length >= (Number(shop.maxCards) || MAX_PAID)) return json({ error: "limit" }, 409, CORS);
+  await ensureWallet(env, user.id);
+  const r = await env.DB.prepare("UPDATE wallet SET diamonds = diamonds - ?2 WHERE user_id = ?1 AND diamonds >= ?2").bind(user.id, price).run();
+  if (!r.meta.changes) return json({ error: "no_diamonds" }, 402, CORS);
+  await env.DB.prepare("INSERT OR IGNORE INTO purchases (user_id, sku, source) VALUES (?1, ?2, 'dia')").bind(user.id, sku).run();
+  return json({ owned: await ownedOf(env, user.id), diamonds: (await walletOf(env, user.id)).diamonds }, 200, CORS);
+}
+
+// Rewarded-ad claims. TEST MODE ONLY until a real ad network verifies the view on the server.
+async function adClaim(request, env, user, kind) {
+  if (env.ALLOW_TEST_ADS !== "1") return json({ error: "ads_disabled" }, 403, CORS);
+  let b = {};
+  try { b = await readJson(request); } catch (e) { /* none */ }
+  const { config } = await getPublished(env), eco = config.economy || {}, now = Date.now();
+  if (kind === "music") {
+    const t = musicOf(config).find((x) => x.id === b.track);
+    if (!t || t.free) return json({ error: "invalid" }, 400, CORS);
+    await env.DB.prepare("INSERT INTO music_unlocks (user_id, track, until_ms) VALUES (?1, ?2, ?3) ON CONFLICT(user_id, track) DO UPDATE SET until_ms = excluded.until_ms")
+      .bind(user.id, t.id, now + (Number(eco.musicHours) || 6) * HOUR).run();
+    return json({ music: await musicMap(env, user.id) }, 200, CORS);
   }
-  return json({ owned: await ownedOf(env, user.id) }, 200, CORS);
+  await ensureWallet(env, user.id);
+  const col = kind === "diamonds" ? "dia_claim_ms" : "pts_claim_ms";
+  const hrs = (kind === "diamonds" ? Number(eco.diaAdHours) || 12 : Number(eco.ptsAdHours) || 6) * HOUR;
+  const r = await env.DB.prepare("UPDATE wallet SET " + col + " = ?2 WHERE user_id = ?1 AND " + col + " + ?3 <= ?2").bind(user.id, now, hrs).run();
+  if (!r.meta.changes) return json({ error: "cooldown", claims: await claimsOf(env, user.id, eco) }, 429, CORS);
+  if (kind === "diamonds") {
+    const gain = Number(eco.diaAdAmount) || 5;
+    await addDiamonds(env, user.id, gain);
+    return json({ gain, diamonds: (await walletOf(env, user.id)).diamonds, claims: await claimsOf(env, user.id, eco) }, 200, CORS);
+  }
+  const points = Number(eco.ptsAdAmount) || 100;
+  if (b.mode === "menu") {
+    await env.DB.prepare("INSERT INTO bonus (user_id, pts, cards) VALUES (?1, MIN(?2, ?3), '{}') ON CONFLICT(user_id) DO UPDATE SET pts = MIN(?3, pts + ?2)").bind(user.id, points, BONUS_CAP).run();
+  }
+  return json({ points, claims: await claimsOf(env, user.id, eco) }, 200, CORS);
 }
 
 async function maxDiffOf(env, uid) {
@@ -286,10 +350,13 @@ async function runAttack(request, env, user) {
   const topPts = attack <= 5
     ? Math.max(1, ...["fox", "wolf"].map((k) => Number(config.enemies && config.enemies[k] && config.enemies[k].points) || 1))
     : Math.max(3, ...en.map((e) => Number(e.points) || 0));
-  const perKill = Math.ceil(Number(eco.killPoints || 5) * (1 + 0.1 * (stage - 1)) * topPts * mult) + 1;
+  const topAll = attack === 10 ? Math.max(12, topPts) : topPts;
+  const perKill = Math.ceil(Number(eco.killPoints || 5) * (1 + 0.1 * (stage - 1)) * topAll * mult) + 1;
+  const cf = Math.pow(Number(eco.clearGrow) || 1.1, stage - 1) * mult;
+  const clearB = Math.round((Number(eco.attackClear) || 12) * cf) + (attack === 9 ? Math.round((Number(eco.bonusWave) || 20) * cf) : 0) + (attack === ATTACKS_PER_STAGE ? Math.round((Number(eco.stageClear) || 60) * cf) : 0) + 2;
   const perFodder = Math.round(Number(eco.fodderPoints || 10) * (1 + 0.2 * (stage - 1)) * mult) * 2;
   const gain = points - run.points;
-  if (gain < 0 || gain > kills * perKill + fodder * perFodder) return fail("points");
+  if (gain < 0 || gain > kills * perKill + fodder * perFodder + clearB) return fail("points");
 
   const k = ((((run.diff - 1) * cap) + stage - 1) * ATTACKS_PER_STAGE + attack) * 1e9 + points;
   const finished = stage === cap && attack === ATTACKS_PER_STAGE;
@@ -313,7 +380,13 @@ async function runAttack(request, env, user) {
     }
   }
   await env.DB.batch(stmts);
-  return json({ ok: true, maxdiff: await maxDiffOf(env, user.id) }, 200, CORS);
+  let dgain = 0;
+  const every = Number(eco.stageDiamondEvery) || 10;
+  if (attack === ATTACKS_PER_STAGE && stage % every === 0) {
+    const rr = await env.DB.prepare("INSERT OR IGNORE INTO stage_rewards (user_id, diff, stage) VALUES (?1, ?2, ?3)").bind(user.id, run.diff, stage).run();
+    if (rr.meta.changes) { dgain = Number(eco.stageDiamonds) || 10; await addDiamonds(env, user.id, dgain); }
+  }
+  return json({ ok: true, maxdiff: await maxDiffOf(env, user.id), gain: dgain, diamonds: (await walletOf(env, user.id)).diamonds }, 200, CORS);
 }
 
 async function claimQuest(request, env, user) {
@@ -381,15 +454,21 @@ export default {
         return json({ records: r.results }, 200, { ...CORS, "cache-control": "public, max-age=30" });
       }
 
-      if (["/api/me", "/api/purchase/test", "/api/run/start", "/api/run/attack", "/api/quests/claim"].includes(path)) {
+      if (["/api/me", "/api/purchase/test", "/api/shop/buy", "/api/ads/diamonds", "/api/ads/points", "/api/ads/music", "/api/run/start", "/api/run/attack", "/api/quests/claim"].includes(path)) {
         const user = await authUser(request, env);
         if (!user) return json({ error: "unauthorized" }, 401, CORS);
         if (path === "/api/me" && request.method === "GET") {
           const rec = await env.DB.prepare("SELECT diff, stage, attack, points FROM rec2 WHERE user_id = ?1").bind(user.id).first();
-          return json({ username: user.username, owned: await ownedOf(env, user.id), bonus: await bonusOf(env, user.id), maxdiff: await maxDiffOf(env, user.id), record: rec || null }, 200, { ...CORS, "cache-control": "private, no-store" });
+          const eco = (await getPublished(env)).config.economy || {};
+          return json({ username: user.username, owned: await ownedOf(env, user.id), bonus: await bonusOf(env, user.id), maxdiff: await maxDiffOf(env, user.id), record: rec || null,
+            diamonds: (await walletOf(env, user.id)).diamonds, claims: await claimsOf(env, user.id, eco), music: await musicMap(env, user.id), now: Date.now() }, 200, { ...CORS, "cache-control": "private, no-store" });
         }
         if (request.method === "POST") {
           if (path === "/api/purchase/test") return await testPurchase(request, env, user);
+          if (path === "/api/shop/buy") return await shopBuy(request, env, user);
+          if (path === "/api/ads/diamonds") return await adClaim(request, env, user, "diamonds");
+          if (path === "/api/ads/points") return await adClaim(request, env, user, "points");
+          if (path === "/api/ads/music") return await adClaim(request, env, user, "music");
           if (path === "/api/run/start") return await runStart(request, env, user);
           if (path === "/api/run/attack") return await runAttack(request, env, user);
           if (path === "/api/quests/claim") return await claimQuest(request, env, user);
