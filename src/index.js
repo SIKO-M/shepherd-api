@@ -1,5 +1,6 @@
 import { DEFAULT_CONFIG } from "./defaults.js";
 import { ADMIN_HTML } from "./admin.js";
+import { PATCH1 } from "./patch1.js";
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const CORS = {
@@ -155,7 +156,7 @@ async function readJson(request) {
 const NAME_RE = /^[\p{L}\p{N}_]{3,16}$/u;
 const CARD_SKUS = ["pack", "shield", "fire", "bolt", "wool"];
 const SKUS = [...CARD_SKUS, "skin_pup", "skin_guide", "skin_poodle"];
-const MAX_PAID = 2, BONUS_CAP = 250, MIN_ATTACK_MS = 5000, ATTACKS_PER_STAGE = 10;
+const MAX_PAID = 2, BONUS_CAP = 250, MIN_ATTACK_MS = 2000, ATTACKS_PER_STAGE = 10;
 // Must match the game: enemies per attack
 const enemyCount = (s, a) => a === 9 ? Math.min(12, 3 + Math.floor(s / 10)) : a === 10 ? Math.min(36, 6 + Math.floor((s - 1) * 1.2)) : Math.min(36, 4 + Math.floor((s - 1) * 1.5) + Math.floor(a * 0.8));
 const HOUR = 3600000;
@@ -332,31 +333,49 @@ async function runAttack(request, env, user) {
   if (![stage, attack, kills, fodder, points].every(Number.isInteger)) return json({ error: "invalid" }, 400, CORS);
   const run = await env.DB.prepare("SELECT * FROM runs2 WHERE id = ?1 AND user_id = ?2 AND valid = 1").bind(String(b.runId || ""), user.id).first();
   if (!run) return json({ error: "no_run" }, 404, CORS);
-  const fail = async (why) => {
+  const fail = async (why, extra) => {
     await env.DB.prepare("UPDATE runs2 SET valid = 0 WHERE id = ?1").bind(run.id).run();
-    return json({ error: why }, 422, CORS);
+    return json({ error: why, ...(extra || {}) }, 422, CORS);
   };
   const { config } = await getPublished(env);
   const eco = config.economy || {}, en = Object.values(config.enemies || {});
   const cap = Math.max(1, Math.floor(Number(eco.stagesPerLevel) || 100));
   const mult = Math.pow(Number(eco.diffMultiplier) || 1.8, run.diff - 1);
   if (run.stage >= cap && run.attack >= ATTACKS_PER_STAGE) return fail("done");
-  const exp = run.attack === 0 ? [1, 1] : run.attack >= ATTACKS_PER_STAGE ? [run.stage + 1, 1] : [run.stage, run.attack + 1];
-  const now = Date.now();
-  if (stage !== exp[0] || attack !== exp[1]) return fail("sequence");
-  if (now - run.last_ms < MIN_ATTACK_MS) return fail("too_fast");
-  if (kills < 0 || kills > enemyCount(stage, attack) || fodder < 0 || fodder > 4) return fail("bounds");
 
-  const topPts = attack <= 5
-    ? Math.max(1, ...["fox", "wolf"].map((k) => Number(config.enemies && config.enemies[k] && config.enemies[k].points) || 1))
-    : Math.max(3, ...en.map((e) => Number(e.points) || 0));
-  const topAll = attack === 10 ? Math.max(12, topPts) : topPts;
-  const perKill = Math.ceil(Number(eco.killPoints || 5) * (1 + 0.1 * (stage - 1)) * topAll * mult) + 1;
-  const cf = Math.pow(Number(eco.clearGrow) || 1.1, stage - 1) * mult;
-  const clearB = Math.round((Number(eco.attackClear) || 12) * cf) + (attack === 9 ? Math.round((Number(eco.bonusWave) || 20) * cf) : 0) + (attack === ATTACKS_PER_STAGE ? Math.round((Number(eco.stageClear) || 60) * cf) : 0) + 2;
-  const perFodder = Math.round(Number(eco.fodderPoints || 10) * (1 + 0.2 * (stage - 1)) * mult) * 2;
+  // Walk from the next expected attack up to the reported one. A client may miss a report
+  // (network drop), so a short gap is allowed and its limits are summed.
+  const fresh = run.attack === 0 || run.attack >= ATTACKS_PER_STAGE;
+  let cs = run.attack === 0 ? 1 : run.attack >= ATTACKS_PER_STAGE ? run.stage + 1 : run.stage;
+  let ca = fresh ? 1 : run.attack + 1;
+  const seq = [];
+  for (let i = 0; i < 8 && cs <= cap; i++) {
+    seq.push([cs, ca]);
+    if (cs === stage && ca === attack) break;
+    if (ca >= ATTACKS_PER_STAGE) { cs++; ca = 1; } else ca++;
+  }
+  const lastSeq = seq[seq.length - 1];
+  if (!lastSeq || lastSeq[0] !== stage || lastSeq[1] !== attack) return fail("sequence", { expected: seq[0] || null });
+  const count = seq.length, now = Date.now();
+  if (now - run.last_ms < MIN_ATTACK_MS * count) return fail("too_fast");
+
+  let maxKills = 0, maxGain = 0;
+  for (const [s2, a2] of seq) {
+    const topPts = a2 <= 5
+      ? Math.max(1, ...["fox", "wolf"].map((k) => Number(config.enemies && config.enemies[k] && config.enemies[k].points) || 1))
+      : Math.max(3, ...en.map((e) => Number(e.points) || 0));
+    const topAll = a2 === 10 ? Math.max(12, topPts) : topPts;
+    const perKill = Math.ceil(Number(eco.killPoints || 5) * (1 + 0.1 * (s2 - 1)) * topAll * mult) + 1;
+    const perFodder = Math.round(Number(eco.fodderPoints || 10) * (1 + 0.2 * (s2 - 1)) * mult) * 2;
+    const cf = Math.pow(Number(eco.clearGrow) || 1.1, s2 - 1) * mult;
+    const clearB = Math.round((Number(eco.attackClear) || 12) * cf) + (a2 === 9 ? Math.round((Number(eco.bonusWave) || 20) * cf) : 0) + (a2 === ATTACKS_PER_STAGE ? Math.round((Number(eco.stageClear) || 60) * cf) : 0) + 2;
+    const n = enemyCount(s2, a2);
+    maxKills += n;
+    maxGain += clearB + (count === 1 ? kills * perKill + fodder * perFodder : n * perKill + 4 * perFodder);
+  }
+  if (kills < 0 || kills > maxKills || fodder < 0 || fodder > 4 * count) return fail("bounds", { kills, maxKills });
   const gain = points - run.points;
-  if (gain < 0 || gain > kills * perKill + fodder * perFodder + clearB) return fail("points");
+  if (gain < 0 || gain > maxGain) return fail("points", { gain, max: maxGain });
 
   const k = ((((run.diff - 1) * cap) + stage - 1) * ATTACKS_PER_STAGE + attack) * 1e9 + points;
   const finished = stage === cap && attack === ATTACKS_PER_STAGE;
@@ -382,9 +401,11 @@ async function runAttack(request, env, user) {
   await env.DB.batch(stmts);
   let dgain = 0;
   const every = Number(eco.stageDiamondEvery) || 10;
-  if (attack === ATTACKS_PER_STAGE && stage % every === 0) {
-    const rr = await env.DB.prepare("INSERT OR IGNORE INTO stage_rewards (user_id, diff, stage) VALUES (?1, ?2, ?3)").bind(user.id, run.diff, stage).run();
-    if (rr.meta.changes) { dgain = Number(eco.stageDiamonds) || 10; await addDiamonds(env, user.id, dgain); }
+  for (const [s2, a2] of seq) {
+    if (a2 === ATTACKS_PER_STAGE && s2 % every === 0) {
+      const rr = await env.DB.prepare("INSERT OR IGNORE INTO stage_rewards (user_id, diff, stage) VALUES (?1, ?2, ?3)").bind(user.id, run.diff, s2).run();
+      if (rr.meta.changes) { const g1 = Number(eco.stageDiamonds) || 10; dgain += g1; await addDiamonds(env, user.id, g1); }
+    }
   }
   return json({ ok: true, maxdiff: await maxDiffOf(env, user.id), gain: dgain, diamonds: (await walletOf(env, user.id)).diamonds }, 200, CORS);
 }
@@ -412,6 +433,21 @@ async function claimQuest(request, env, user) {
   return json({ ok: true, bonus: await bonusOf(env, user.id) }, 200, CORS);
 }
 
+// Serves the game page and (only if the stored page still has the old wrapper) injects the patch.
+async function servePatchedGame(request, env) {
+  const u = new URL(request.url);
+  u.pathname = "/index.html";
+  const res = await env.ASSETS.fetch(new Request(u.toString()));
+  if (!res.ok) return res;
+  let html = await res.text();
+  const START = "<script>\n(function(){\n", END = "\n})();\n</script>";
+  if (html.indexOf(START) !== -1 && html.lastIndexOf(END) !== -1) {
+    const i = html.lastIndexOf(END);
+    html = html.slice(0, i).replace(START, "<script>\n") + "\n" + PATCH1 + "\n</script>" + html.slice(i + END.length);
+  }
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -419,6 +455,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
     try {
+      if (path === "/" || path === "/index.html") return await servePatchedGame(request, env);
       if (path === "/admin") {
         return new Response(ADMIN_HTML, {
           headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" }
@@ -451,7 +488,16 @@ export default {
         const r = await env.DB.prepare(
           "SELECT a.username AS username, s.diff AS diff, s.stage AS stage, s.attack AS attack, s.points AS points, s.updated_at AS at FROM rec2 s JOIN accounts a ON a.id = s.user_id ORDER BY s.k DESC LIMIT 100"
         ).all();
-        return json({ records: r.results }, 200, { ...CORS, "cache-control": "public, max-age=30" });
+        const user = await authUser(request, env);
+        let me = null;
+        if (user) {
+          const mine = await env.DB.prepare("SELECT diff, stage, attack, points, k FROM rec2 WHERE user_id = ?1").bind(user.id).first();
+          if (mine) {
+            const rk = await env.DB.prepare("SELECT COUNT(*) AS c FROM rec2 WHERE k > ?1").bind(mine.k).first();
+            me = { rank: rk.c + 1, diff: mine.diff, stage: mine.stage, attack: mine.attack, points: mine.points };
+          }
+        }
+        return json({ records: r.results, me }, 200, { ...CORS, "cache-control": user ? "private, no-store" : "public, max-age=30" });
       }
 
       if (["/api/me", "/api/purchase/test", "/api/shop/buy", "/api/ads/diamonds", "/api/ads/points", "/api/ads/music", "/api/run/start", "/api/run/attack", "/api/quests/claim"].includes(path)) {
