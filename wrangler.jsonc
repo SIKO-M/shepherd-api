@@ -4,7 +4,7 @@
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/", "/index.html"] },
   "vars": { "ALLOW_TEST_PURCHASES": "1", "ALLOW_TEST_ADS": "1" },
   "d1_databases": [
     { "binding": "DB", "database_name": "shepherd-db" }
