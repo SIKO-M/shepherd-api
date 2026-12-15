@@ -304,8 +304,8 @@ $("pz").onclick=function(){pauseGame(false)};$("qt").onclick=function(){pauseGam
 document.addEventListener("visibilitychange",function(){if(document.hidden)pauseGame(false)});
 var picked=null,offer=[],free=false;
 function ccost(k){return Math.round((CARDS[k].base||CFG.cardBase)*Math.pow(CFG.cardGrow,G.cd[k])*dm())}
-function betweenAttacks(){state="between";if(G.s>=CFG.stagesPerLevel&&G.a>=CFG.attacksPerStage){victory();return}G.bt=CFG.breakSeconds;reportAttack();G.buys=0;var st=S();dog.hp=Math.min(st.max,dog.hp+st.max*CFG.healAfterAttack);E=[];F=[];PR=[];
- var it=Math.min(CFG.interestCap*dm(),Math.round(G.pts*CFG.interest));if(passOn())it*=2;G.pts+=it;G.intr=it;G.intr0=it;
+function betweenAttacks(){state="between";if(G.s>=CFG.stagesPerLevel&&G.a>=CFG.attacksPerStage){victory();return}G.bt=CFG.breakSeconds;G.buys=0;var st=S();dog.hp=Math.min(st.max,dog.hp+st.max*CFG.healAfterAttack);E=[];F=[];PR=[];
+ var it=Math.min(CFG.interestCap*dm(),Math.round(G.pts*CFG.interest));if(passOn())it*=2;G.pts+=it;G.intr=it;G.intr0=it;reportAttack();
  free=(G.s===1&&G.a===1);picked=null;offer=free?Object.keys(CARDS).sort(function(){return Math.random()-.5}).slice(0,3):[];renderBetween()}
 function renderBetween(){var st=S(),nx=Math.min(CFG.interestCap*dm(),Math.round(G.pts*CFG.interest))*(passOn()?2:1);
  var h="<div id='dgm' style='color:var(--gold);font-weight:800'></div><div style='width:100%;max-width:560px;height:10px;background:#0e170a;border-radius:6px;overflow:hidden'><div id='btb' style='height:100%;background:#ffd34d;width:"+(G.bt/CFG.breakSeconds*100)+"%'></div></div><div id='btt' style='font-weight:800;font-size:14px'>⏳ "+fa(Math.ceil(G.bt))+" ثانیه تا حمله‌ی بعد</div><h1>🌟 حمله "+fa(G.a)+" تمام شد</h1><p>⭐ امتیاز: <b style='color:var(--gold)'>"+fa(G.pts)+"</b>"+(G.intr?" · سود پس‌انداز +"+fa(G.intr):"")+"<br>💰 اگر خرج نکنی، حمله بعد "+fa(nx)+" امتیاز سود می‌گیری<br>🛒 خرید مجاز در این استراحت: "+fa(Math.max(0,CFG.buysPerBreak-G.buys))+" از "+fa(CFG.buysPerBreak)+"</p>";
@@ -427,7 +427,8 @@ function api(path,body){var ac=new AbortController();setTimeout(function(){ac.ab
  return fetch(CFG.api+path,{method:body?"POST":"GET",headers:Object.assign(body?{"content-type":"application/json"}:{},US?{authorization:"Bearer "+US.token,"x-auth":US.token}:{}),body:body?JSON.stringify(body):undefined,signal:ac.signal}).then(function(r){ONL=true;return r.json().then(function(j){if(!r.ok)throw j;return j})},function(e){ONL=false;throw{error:"offline"}})}
 function submitScore(){}
 function reportAttack(){if(!US||!RUN||!G)return;
- api("/api/run/attack",{runId:RUN,diff:G.d||1,stage:G.s,attack:G.a,kills:G.ak||0,fodder:G.af||0,points:G.tot}).then(function(j){if(j&&typeof j.diamonds==="number")lsSet("shep_dia",j.diamonds);if(j&&j.gain){var el=$("dgm");if(el)el.textContent="💎 +"+fa(j.gain)+" الماس جایزه‌ی ۱۰ مرحله!";sfx("win")}}).catch(function(e){var c=e&&e.error;if(c==="unauthorized")logout();else if(c==="sequence"||c==="too_fast"||c==="bounds"||c==="points"||c==="no_run")RUN=null})}
+ var snapshot=G.a===CFG.attacksPerStage?{v:1,stage:G.s,attack:G.a,points:G.tot,score:G.pts,kills:G.kills,lv:G.lv,cd:G.cd,up:G.up,buys:G.buys||0,xhp:G.xhp||0,eff:G.eff||{shield:0,wild:0,multi:0},pk:G.pk||{},dog:{hp:dog.hp,en:dog.en}}:null;
+ api("/api/run/attack",{runId:RUN,diff:G.d||1,stage:G.s,attack:G.a,kills:G.ak||0,fodder:G.af||0,points:G.tot,snapshot:snapshot||undefined}).then(function(j){if(j&&typeof j.diamonds==="number")lsSet("shep_dia",j.diamonds);if(j&&j.gain){var el=$("dgm");if(el)el.textContent="💎 +"+fa(j.gain)+" الماس جایزه‌ی ۱۰ مرحله!";sfx("win")}}).catch(function(e){var c=e&&e.error;if(c==="unauthorized")logout();else if(c==="sequence"||c==="too_fast"||c==="bounds"||c==="points"||c==="no_run"||c==="snapshot")RUN=null})}
 var SEL=lsGet("shep_seldiff",1),_sk=null;
 function maxDiff(){return Math.max(1,US?lsGet("shep_maxdiff_srv",1):lsGet("shep_maxdiff",1))}
 function startRun(){RUN=null;var d=Math.max(1,Math.min(SEL,maxDiff()));
