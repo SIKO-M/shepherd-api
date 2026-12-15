@@ -398,7 +398,7 @@ function cleanRunSnapshot(s, stage, points) {
     return out;
   };
   const lv = intMap(s.lv, ["hp", "def", "atk", "spd"], 500);
-  const cd = intMap(s.cd, ["pack", "shield", "fire", "bolt", "wool"], 20);
+  const cd = intMap(s.cd, ["pack", "shield", "fire", "bolt", "wool"], 5);
   if (!lv || !cd || !Number.isSafeInteger(s.score) || s.score < 0 || s.score > Number.MAX_SAFE_INTEGER ||
       !Number.isInteger(s.kills) || s.kills < 0 || s.kills > 10000000 ||
       !Number.isInteger(s.buys) || s.buys < 0 || s.buys > 20 ||
@@ -420,8 +420,13 @@ function cleanRunSnapshot(s, stage, points) {
     return out;
   };
   const eff = numMap(s.eff, ["shield", "wild", "multi"], 3600);
-  const pk = numMap(s.pk || {}, ["atk", "aspd", "def", "kp", "brk"], 100);
-  if (!eff || !pk || !s.dog || !Number.isFinite(s.dog.hp) || s.dog.hp <= 0 ||
+  const pkSrc = s.pk || {}, pk = {}, pkLimits = { atk: 0.2 * stage, aspd: 0.15 * stage, def: 2 * stage, kp: 0.15 * stage, brk: 3 * stage };
+  for (const [k, max] of Object.entries(pkLimits)) {
+    const n = pkSrc[k] == null ? 0 : Number(pkSrc[k]);
+    if (!Number.isFinite(n) || n < 0 || n > max + 0.001) return null;
+    pk[k] = n;
+  }
+  if (!eff || !s.dog || !Number.isFinite(s.dog.hp) || s.dog.hp <= 0 ||
       s.dog.hp > 10000 || !Number.isFinite(s.dog.en) || s.dog.en < 0 || s.dog.en > 100) return null;
   return {
     v: 1, stage, attack: ATTACKS_PER_STAGE, points, score: s.score, kills: s.kills,
