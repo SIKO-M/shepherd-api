@@ -340,7 +340,7 @@ async function runStart(request, env, user) {
     env.DB.prepare("INSERT INTO runs2 (id, user_id, diff, started_ms, last_ms, stage, attack, points) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)").bind(id, user.id, diff, now, st0, at0, startPoints)
   ];
   if (resume) {
-    stmts.push(env.DB.prepare("INSERT INTO run_revives (user_id, diff, run_id, ad_used, paid_count, updated_ms) VALUES (?1, ?2, ?3, 0, 0, ?4) ON CONFLICT(user_id, diff) DO UPDATE SET run_id = excluded.run_id, updated_ms = excluded.updated_ms").bind(user.id, diff, id, now));
+    stmts.push(env.DB.prepare("INSERT INTO run_revives (user_id, diff, run_id, ad_used, paid_count, updated_ms) VALUES (?1, ?2, ?3, 0, 0, ?4) ON CONFLICT(user_id, diff) DO UPDATE SET run_id = excluded.run_id, nonce = '', updated_ms = excluded.updated_ms").bind(user.id, diff, id, now));
   } else {
     stmts.push(env.DB.prepare("DELETE FROM run_saves WHERE user_id = ?1 AND diff = ?2").bind(user.id, diff));
     stmts.push(env.DB.prepare("DELETE FROM bonus WHERE user_id = ?1").bind(user.id));
