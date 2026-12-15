@@ -440,8 +440,11 @@ async function runAttack(request, env, user) {
     const perKill = Math.round(Math.round(Number(eco.killPoints || 5) * (1 + killGrow * (s2 - 1)) * topAll * mult) * 2 * perkF) + 1; // mirrors client rounding, x2 = max combo
     const perFodder = Math.round(Number(eco.fodderPoints || 10) * (1 + fodderGrow * (s2 - 1)) * mult) * 2;
     const clearGrowth = legacyBalance ? 1.11 : (Number(eco.clearGrow) || 1.11);
+    const attackClear = legacyBalance ? 8 : (Number(eco.attackClear) || 8);
+    const stageClear = legacyBalance ? 45 : (Number(eco.stageClear) || 45);
+    const bonusWave = legacyBalance ? 12 : (Number(eco.bonusWave) || 12);
     const cf = Math.pow(clearGrowth, s2 - 1) * mult;
-    const clearB = Math.round((Number(eco.attackClear) || 12) * cf) + (a2 === 9 ? Math.round((Number(eco.bonusWave) || 20) * cf) : 0) + (a2 === ATTACKS_PER_STAGE ? Math.round((Number(eco.stageClear) || 60) * cf) : 0) + 2;
+    const clearB = Math.round(attackClear * cf) + (a2 === 9 ? Math.round(bonusWave * cf) : 0) + (a2 === ATTACKS_PER_STAGE ? Math.round(stageClear * cf) : 0) + 2;
     const n = enemyCount(s2, a2);
     maxKills += n;
     maxGain += clearB + (count === 1 ? kills * perKill + fodder * perFodder : n * perKill + 4 * perFodder);
