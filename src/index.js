@@ -433,12 +433,14 @@ async function runAttack(request, env, user) {
       ? Math.max(1, ...["fox", "wolf"].map((k) => Number(config.enemies && config.enemies[k] && config.enemies[k].points) || 1))
       : Math.max(3, ...en.map((e) => Number(e.points) || 0));
     const topAll = a2 === 10 ? Math.max(12, topPts) : topPts;
+    const legacyBalance = !(Number(eco.balanceVersion) >= 2);
     const perkF = 1 + 0.15 * Math.max(0, s2 - 1); // maximum one hunter perk after each previous boss
-    const killGrow = Number(eco.killPtsPerStage) || 0.08;
+    const killGrow = legacyBalance ? 0.14 : (Number(eco.killPtsPerStage) || 0.14);
     const fodderGrow = Number(eco.fodderPerStage) || 0.2;
     const perKill = Math.ceil(Number(eco.killPoints || 5) * (1 + killGrow * (s2 - 1)) * topAll * mult * 2 * perkF) + 1; // x2 = max combo
     const perFodder = Math.round(Number(eco.fodderPoints || 10) * (1 + fodderGrow * (s2 - 1)) * mult) * 2;
-    const cf = Math.pow(Number(eco.clearGrow) || 1.1, s2 - 1) * mult;
+    const clearGrowth = legacyBalance ? 1.11 : (Number(eco.clearGrow) || 1.11);
+    const cf = Math.pow(clearGrowth, s2 - 1) * mult;
     const clearB = Math.round((Number(eco.attackClear) || 12) * cf) + (a2 === 9 ? Math.round((Number(eco.bonusWave) || 20) * cf) : 0) + (a2 === ATTACKS_PER_STAGE ? Math.round((Number(eco.stageClear) || 60) * cf) : 0) + 2;
     const n = enemyCount(s2, a2);
     maxKills += n;
