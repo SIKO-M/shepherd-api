@@ -1,15 +1,17 @@
-# Shepherd Android release
+# سگ باهوش و محاسبه بقا — Smart Dog & Survival Math
 
-This Android shell wraps the existing Shepherd HTML5 game hosted by the Cloudflare Worker. It does not duplicate or rewrite gameplay.
+# Smart Dog & Survival Math Android release
+
+This Android shell wraps the existing Smart Dog & Survival Math HTML5 game hosted by the Cloudflare Worker. It does not duplicate or rewrite gameplay.
 
 ## Current release configuration
 
-- Application ID: `com.siko.shepherd`
+- Application ID: `com.siko.smart-dog-survival-math`
 - Display name: `سگ گله‌بان`
 - Version: `1.0.0 (versionCode 1)`
 - Minimum Android: API 23
 - Target Android: API 35
-- Game URL: `https://shepherd-api.dvzvb6emu37s.workers.dev/`
+- Game URL: `https://smart-dog-survival-math-api.dvzvb6emu37s.workers.dev/`
 - Billing and advertising: intentionally not integrated in this first release.
 
 ## Build locally
@@ -32,10 +34,10 @@ gradle -p android assembleRelease
 
 A release APK is only signed when the four signing environment variables below are supplied. Keep the keystore private and back it up securely.
 
-- `SHEPHERD_KEYSTORE_PATH`
-- `SHEPHERD_KEYSTORE_PASSWORD`
-- `SHEPHERD_KEY_ALIAS`
-- `SHEPHERD_KEY_PASSWORD`
+- `smart-dog-survival-math_KEYSTORE_PATH`
+- `smart-dog-survival-math_KEYSTORE_PASSWORD`
+- `smart-dog-survival-math_KEY_ALIAS`
+- `smart-dog-survival-math_KEY_PASSWORD`
 
 Do not commit a keystore, passwords, or signing properties to Git.
 
