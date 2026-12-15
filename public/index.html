@@ -337,7 +337,8 @@ $("ov").addEventListener("click",function(ev){var t=ev.target.closest("button");
  else if(t.id==="shop"){refreshMe().then(function(){showShop()})}
  else if(t.id==="back"){startScreen()}
  else if(t.dataset.b){buyCard(t.dataset.b)}
- else if(t.id==="revive"){needAd(function(){G.revived=1;dog.en=100;dog.hp=S().max*.5;dog.inv=3;shake=.3;fl(dog.x,dog.y-20,"✨ احیا شد","#ffd34d");state="play";$("ov").classList.remove("on")})}
+ else if(t.id==="revive"){doRevive("ad")}
+  else if(t.id==="revivePaid"){doRevive("diamonds")}
  else if(t.id==="endrun"){endGame()}
  else if(t.id==="board"){showBoard()}
  else if(t.id==="user"){if(US)showAccount();else showAuth()}
@@ -434,7 +435,7 @@ function maxDiff(){return Math.max(1,US?lsGet("shep_maxdiff_srv",1):lsGet("shep_
 function startRun(){RUN=null;var d=Math.max(1,Math.min(SEL,maxDiff()));
  if(!US){newGame();G.d=d;applyBonus(lsGet("shep_bonus",null));lsSet("shep_bonus",null);beginAttack();return}
  $("ov").innerHTML="<h1>⏳</h1><p>در حال آماده‌سازی…</p>";
- api("/api/run/start",{diff:d}).then(function(j){RUN=j.runId;lsSet("shep_own_srv",j.owned||[]);newGame();G.d=d;applyBonus(j.bonus);beginAttack()})
+ api("/api/run/start",{diff:d}).then(function(j){RUN=j.runId;lsSet("shep_own_srv",j.owned||[]);newGame();G.d=d;G.revives=j.revives||{adUsed:0,paidCount:0};applyBonus(j.bonus);beginAttack()})
  .catch(function(e){var c=e&&e.error;if(c==="unauthorized"){logout();showAuth("نشست منقضی شد؛ دوباره وارد شو");return}
   if(c==="locked"){refreshMe().then(function(){startScreen("🔒 این سطح هنوز برای حساب تو باز نشده")});return}
   newGame();G.d=d;beginAttack()})}
