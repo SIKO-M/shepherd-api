@@ -105,9 +105,10 @@ function doRevive(method) {
 var _gameOver=gameOver;
 gameOver=function(){
  state="over";var r=G.revives||{adUsed:0,paidCount:0},costs=[5,20,40,65,100],h="<h1>💀 جانت تمام شد!</h1><p>می‌توانی در هر دست یک بار با تبلیغ و حداکثر پنج بار با الماس احیا شوی.</p>";
- if(r.adUsed<1)h+="<button class='btn' id='revive'>📺 احیا با تبلیغ · یک بار در هر دست</button>";
+ if(r.adUsed<1&&(!US||RUN))h+="<button class='btn' id='revive'>📺 احیا با تبلیغ · یک بار در هر دست</button>";
  if(US&&RUN&&r.paidCount<5)h+="<button class='btn' id='revivePaid'>💎 احیا با "+fa(costs[r.paidCount])+" الماس · نوبت "+fa(r.paidCount+1)+" از ۵</button>";
  if(!US)h+="<p>برای احیای الماسی وارد حساب کاربری شو.</p>";
+ else if(!RUN)h+="<p>اتصال به سرور برقرار نیست؛ برای احیا باید دوباره به سرور وصل شوی.</p>";
  if(r.adUsed>=1&&r.paidCount>=5)h+="<p>سهمیه احیا تمام شده است.</p>";
  h+="<button class='btn dg' id='endrun'>پایان بازی</button>";$("ov").innerHTML=h;$("ov").classList.add("on");
 };
