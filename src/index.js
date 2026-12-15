@@ -399,7 +399,7 @@ function cleanRunSnapshot(s, stage, points) {
   };
   const lv = intMap(s.lv, ["hp", "def", "atk", "spd"], 500);
   const cd = intMap(s.cd, ["pack", "shield", "fire", "bolt", "wool"], 20);
-  if (!lv || !cd || !Number.isInteger(s.score) || s.score < 0 || s.score > 1000000000 ||
+  if (!lv || !cd || !Number.isSafeInteger(s.score) || s.score < 0 || s.score > Number.MAX_SAFE_INTEGER ||
       !Number.isInteger(s.kills) || s.kills < 0 || s.kills > 10000000 ||
       !Number.isInteger(s.buys) || s.buys < 0 || s.buys > 20 ||
       !Number.isInteger(s.xhp) || s.xhp < 0 || s.xhp > 1000) return null;
