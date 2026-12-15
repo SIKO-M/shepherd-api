@@ -71,7 +71,7 @@ function startRunContinue(){
  var d=_continueDiff||SEL;RUN=null;$("ov").innerHTML="<h1>⏳</h1><p>در حال بازیابی آخرین ذخیره‌گاه…</p>";$("ov").classList.add("on");
  api("/api/run/start",{diff:d,resume:true}).then(function(j){
   var s=j&&j.snapshot;if(!s||s.v!==1)throw{error:"bad_save"};
-  RUN=j.runId;lsSet("shep_own_srv",j.owned||[]);newGame();G.d=d;
+  RUN=j.runId;lsSet("shep_own_srv",j.owned||[]);newGame();G.d=d;G.revives=j.revives||{adUsed:0,paidCount:0};
   G.s=s.stage;G.a=s.attack;G.pts=s.score;G.tot=s.points;G.kills=s.kills;
   G.lv=s.lv;G.cd=s.cd;G.up=s.up;G.buys=s.buys;G.xhp=s.xhp;G.eff=s.eff;G.pk=s.pk||{};
   dog.hp=Math.min(s.dog.hp,S().max);dog.en=s.dog.en;
@@ -81,6 +81,36 @@ function startRunContinue(){
   refreshMe().then(function(){startScreen(c==="no_save"?"ذخیره‌گاه قابل ادامه‌ای وجود ندارد":"بازیابی ذخیره‌گاه انجام نشد")});
  });
 }
+
+function applyReviveResult(j) {
+ G.revives={adUsed:Number(j.adUsed)||0,paidCount:Number(j.paidCount)||0};
+ if(typeof j.diamonds==="number")lsSet("shep_dia",j.diamonds);
+ dog.en=100;dog.hp=S().max*.5;dog.inv=3;shake=.3;
+ fl(dog.x,dog.y-20,"✨ احیا شد","#ffd34d");state="play";$("ov").classList.remove("on");
+}
+function doRevive(method) {
+ if(!G)return;
+ if(method==="ad"&&!US){var r=G.revives||{adUsed:0,paidCount:0};if(r.adUsed){gameOver();return}
+  showAd(function(){r.adUsed=1;G.revives=r;dog.en=100;dog.hp=S().max*.5;dog.inv=3;shake=.3;fl(dog.x,dog.y-20,"✨ احیا شد","#ffd34d");state="play";$("ov").classList.remove("on")});return}
+ if(!US||!RUN){banner("برای احیای الماسی باید وارد حساب شوی");return}
+ if(method==="ad"){
+  showAd(function(){api("/api/run/revive",{runId:RUN,method:"ad",testAd:true}).then(applyReviveResult).catch(function(e){banner(e&&e.error==="ads_disabled"?"تبلیغ واقعی هنوز متصل نشده":e&&e.error==="ad_limit"?"سهمیه احیای تبلیغی این دست تمام شده":"ثبت احیا انجام نشد")})});
+ } else {
+  api("/api/run/revive",{runId:RUN,method:"diamonds"}).then(applyReviveResult).catch(function(e){
+   var m=e&&e.error==="insufficient_diamonds"?"الماس کافی نداری":e&&e.error==="paid_limit"?"سهمیه احیای الماسی تمام شده":"ثبت احیا انجام نشد";
+   banner(m);if(e&&typeof e.diamonds==="number")lsSet("shep_dia",e.diamonds);gameOver();
+  });
+ }
+}
+var _gameOver=gameOver;
+gameOver=function(){
+ state="over";var r=G.revives||{adUsed:0,paidCount:0},costs=[5,20,40,65,100],h="<h1>💀 جانت تمام شد!</h1><p>می‌توانی در هر دست یک بار با تبلیغ و حداکثر پنج بار با الماس احیا شوی.</p>";
+ if(r.adUsed<1)h+="<button class='btn' id='revive'>📺 احیا با تبلیغ · یک بار در هر دست</button>";
+ if(US&&RUN&&r.paidCount<5)h+="<button class='btn' id='revivePaid'>💎 احیا با "+fa(costs[r.paidCount])+" الماس · نوبت "+fa(r.paidCount+1)+" از ۵</button>";
+ if(!US)h+="<p>برای احیای الماسی وارد حساب کاربری شو.</p>";
+ if(r.adUsed>=1&&r.paidCount>=5)h+="<p>سهمیه احیا تمام شده است.</p>";
+ h+="<button class='btn dg' id='endrun'>پایان بازی</button>";$("ov").innerHTML=h;$("ov").classList.add("on");
+};
 
 /* ---------- 8) Boss reward: choose 1 of 3 perks (kept for the rest of the run) ---------- */
 function perkGold(){return Math.round(120*(1+.1*(G.s-1))*dm())}
@@ -107,7 +137,7 @@ $("ov").addEventListener("click",function(ev){var t=ev.target.closest("button");
 /* ---------- 9) Combo and game feel ---------- */
 var CMB_T=2.5,_lastCmb="";
 var _newGame=newGame;
-newGame=function(){_newGame();G.pk={};G.combo=0;G.cT=-99;G.clock=0;G.cmax=0};
+newGame=function(){_newGame();G.pk={};G.revives={adUsed:0,paidCount:0};G.combo=0;G.cT=-99;G.clock=0;G.cmax=0};
 var _killPts=killPts;
 killPts=function(e){var base=_killPts(e);if(G.clock-G.cT>CMB_T)G.combo=0;G.combo++;G.cT=G.clock;if(G.combo>G.cmax)G.cmax=G.combo;
  var cm=1+.1*Math.min(10,G.combo-1);if(e.boss){shake=.9;vib([40,30,90])}
