@@ -78,10 +78,10 @@ var fa=function(n){return String(Math.round(n)).replace(/\d/g,function(d){return
 var CFG={
  dog:{hp:8,atk:10,def:5,aspd:1,speed:175},
  enemy:{hp:8,atk:1.2,speed:1,hpGrow:1.26,atkGrow:1.17,spdGrow:1.025,hpPerWave:.05},
- killPts:5,killPtsPerStage:.1,
+ killPts:5,killPtsPerStage:.14,
  fodderPts:10,fodderPerStage:.2,fodderHp:.06,fodderPenaltyMul:2,
- costBase:{hp:30,def:34,atk:32,spd:40},costGrow:1.36,
- cardBase:110,cardGrow:1.85,
+ costBase:{hp:30,def:34,atk:32,spd:40},costGrow:1.4,upgradeGrow:1.45,
+ cardBase:130,cardGrow:1.7,
  perLvl:{hp:2,def:1.5,atk:1.5,spd:.1},
  api:"",maxPaidCards:2,buysPerBreak:3,speedAdAttacks:3,breakSeconds:9,adPassMinutes:30,ptsAdHours:6,musicHours:6,asset:"assets/",attackClear:12,stageClear:60,bonusWave:20,clearGrow:1.1,puChance:.35,diffMult:1.8,stagesPerLevel:100,lateFromStage:12,hpLate:.26,atkLate:.17,spdCap:2.5,enemyCap:36,bonusCap:250,iap:{pack:49000,shield:29000,fire:39000,bolt:59000,wool:39000,skin_pup:19000,skin_guide:29000,skin_poodle:39000},healAfterAttack:.2,attacksPerStage:10,cardMax:5,interest:.05,interestCap:60
 };
@@ -94,7 +94,7 @@ function cs(k,l,ud,us){l=l||G.cd[k];var u=(G.up&&G.up[k])||{d:0,s:0};ud=ud==null
  bolt:{dmg:CB.bolt.d*f,iv:CB.bolt.i*q,n:1+Math.floor(l/2)},
  wool:{dmg:CB.wool.d*f,iv:CB.wool.i*q,n:Math.min(6,l+1)},
  pack:{dmg:CB.pack.d*f,iv:CB.pack.i*q,n:l}}[k]}
-function ucost(t,lv){return Math.round((t==="d"?60:70)*Math.pow(1.6,lv)*dm())}
+function ucost(t,lv){return Math.round((t==="d"?60:70)*Math.pow(CFG.upgradeGrow,lv)*dm())}
 var CARDS={
  pack:{ic:"🐕",n:"دسته سگ‌ها",d:function(l){var c=cs("pack",l);return fa(c.n)+" سگ‌یار · آسیب "+fa1(c.dmg)+" · هر "+fa1(c.iv)+" ثانیه"}},
  shield:{ic:"🛡️",n:"سپر گوسفندان",d:function(l){return"کاهش "+fa(l*15)+"٪ آسیب گله"}},
@@ -409,7 +409,7 @@ qLoad();
 var CV="داخلی",SRV=null;
 function num(v,d){v=Number(v);return isFinite(v)&&v>0?v:d}
 function applyServer(j){var c=j&&j.config;if(!c)return;SRV=c;var e=c.economy||{};
- CFG.killPts=num(e.killPoints,CFG.killPts);CFG.killPtsPerStage=num(e.killPtsPerStage,CFG.killPtsPerStage);CFG.fodderPts=num(e.fodderPoints,CFG.fodderPts);CFG.fodderPerStage=num(e.fodderPerStage,CFG.fodderPerStage);CFG.interest=num(e.interestRate,CFG.interest);CFG.interestCap=num(e.interestCap,CFG.interestCap);CFG.healAfterAttack=num(e.healAfterAttack,CFG.healAfterAttack);CFG.breakSeconds=num(e.breakSeconds,CFG.breakSeconds);CFG.adPassMinutes=num(e.adPassMinutes,CFG.adPassMinutes);CFG.attackClear=num(e.attackClear,CFG.attackClear);CFG.stageClear=num(e.stageClear,CFG.stageClear);CFG.bonusWave=num(e.bonusWave,CFG.bonusWave);CFG.clearGrow=num(e.clearGrow,CFG.clearGrow);CFG.ptsAdHours=num(e.ptsAdHours,CFG.ptsAdHours);CFG.musicHours=num(e.musicHours,CFG.musicHours);if(c.assets&&c.assets.base)CFG.asset=String(c.assets.base);CFG.diffMult=num(e.diffMultiplier,CFG.diffMult);CFG.stagesPerLevel=Math.floor(num(e.stagesPerLevel,CFG.stagesPerLevel));CFG.lateFromStage=num(e.lateFromStage,CFG.lateFromStage);CFG.hpLate=num(e.hpLate,CFG.hpLate);CFG.atkLate=num(e.atkLate,CFG.atkLate);CFG.enemy.hpGrow=num(e.hpGrow,CFG.enemy.hpGrow);CFG.enemy.atkGrow=num(e.atkGrow,CFG.enemy.atkGrow);
+ CFG.killPts=num(e.killPoints,CFG.killPts);CFG.killPtsPerStage=num(e.killPtsPerStage,CFG.killPtsPerStage);CFG.fodderPts=num(e.fodderPoints,CFG.fodderPts);CFG.fodderPerStage=num(e.fodderPerStage,CFG.fodderPerStage);CFG.costGrow=num(e.costGrow,CFG.costGrow);CFG.cardBase=num(e.cardBase,CFG.cardBase);CFG.cardGrow=num(e.cardGrow,CFG.cardGrow);CFG.upgradeGrow=num(e.upgradeGrow,CFG.upgradeGrow);CFG.interest=num(e.interestRate,CFG.interest);CFG.interestCap=num(e.interestCap,CFG.interestCap);CFG.healAfterAttack=num(e.healAfterAttack,CFG.healAfterAttack);CFG.breakSeconds=num(e.breakSeconds,CFG.breakSeconds);CFG.adPassMinutes=num(e.adPassMinutes,CFG.adPassMinutes);CFG.attackClear=num(e.attackClear,CFG.attackClear);CFG.stageClear=num(e.stageClear,CFG.stageClear);CFG.bonusWave=num(e.bonusWave,CFG.bonusWave);CFG.clearGrow=num(e.clearGrow,CFG.clearGrow);CFG.ptsAdHours=num(e.ptsAdHours,CFG.ptsAdHours);CFG.musicHours=num(e.musicHours,CFG.musicHours);if(c.assets&&c.assets.base)CFG.asset=String(c.assets.base);CFG.diffMult=num(e.diffMultiplier,CFG.diffMult);CFG.stagesPerLevel=Math.floor(num(e.stagesPerLevel,CFG.stagesPerLevel));CFG.lateFromStage=num(e.lateFromStage,CFG.lateFromStage);CFG.hpLate=num(e.hpLate,CFG.hpLate);CFG.atkLate=num(e.atkLate,CFG.atkLate);CFG.enemy.hpGrow=num(e.hpGrow,CFG.enemy.hpGrow);CFG.enemy.atkGrow=num(e.atkGrow,CFG.enemy.atkGrow);
  Object.keys(c.cards||{}).forEach(function(k){var x=c.cards[k];if(!CARDS[k]||!x)return;CARDS[k].base=num(x.baseCost,0)||undefined;if(CB[k]){CB[k].d=num(x.damage,CB[k].d);CB[k].i=num(x.interval,CB[k].i)}if(x.icon)CARDS[k].ic=String(x.icon).slice(0,4);if(x.name)CARDS[k].n=String(x.name).slice(0,30)});
  Object.keys(c.enemies||{}).forEach(function(k){var x=c.enemies[k],m=TY[k];if(!m||!x)return;m.hp=num(x.hp,m.hp*CFG.enemy.hp)/CFG.enemy.hp;m.atk=num(x.atk,m.atk*CFG.enemy.atk)/CFG.enemy.atk;m.sp=num(x.speed,m.sp);m.r=num(x.radius,m.r);m.pt=num(x.points,m.pt);if(x.icon)m.e=String(x.icon).slice(0,4)});
  CV="سرور v"+j.version}
