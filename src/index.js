@@ -515,7 +515,7 @@ export default {
             me = { rank: rk.c + 1, diff: mine.diff, stage: mine.stage, attack: mine.attack, points: mine.points };
           }
         }
-        return json({ records: r.results, me }, 200, { ...CORS, "cache-control": user ? "private, no-store" : "public, max-age=30" });
+        return json({ records: r.results, me }, 200, { ...CORS, "cache-control": "no-store, no-cache, must-revalidate", "pragma": "no-cache", "expires": "0" });
       }
 
       if (["/api/me", "/api/purchase/test", "/api/shop/buy", "/api/ads/diamonds", "/api/ads/points", "/api/ads/music", "/api/run/start", "/api/run/attack", "/api/quests/claim"].includes(path)) {
