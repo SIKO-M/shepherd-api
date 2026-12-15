@@ -466,6 +466,7 @@ async function runAttack(request, env, user) {
   }
   if (finished) {
     stmts.push(env.DB.prepare("INSERT INTO progress (user_id, maxdiff) VALUES (?1, ?2) ON CONFLICT(user_id) DO UPDATE SET maxdiff = MAX(maxdiff, ?2)").bind(user.id, run.diff + 1));
+    stmts.push(env.DB.prepare("DELETE FROM run_saves WHERE user_id = ?1 AND diff = ?2").bind(user.id, run.diff));
   }
   for (const q of t.quests) {
     if (q.type === "kills" || q.type === "fodder_delivered") {
