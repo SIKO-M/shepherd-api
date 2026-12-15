@@ -95,7 +95,7 @@ public final class MainActivity extends Activity {
                 String host = uri.getHost();
                 if ("https".equalsIgnoreCase(uri.getScheme())
                         && host != null
-                        && host.equals("shepherd-api.dvzvb6emu37s.workers.dev")) {
+                        && host.equals(GAME_HOST)) {
                     return false;
                 }
 
