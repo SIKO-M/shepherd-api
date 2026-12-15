@@ -30,7 +30,8 @@ function init(env) {
       env.DB.prepare("CREATE TABLE IF NOT EXISTS wallet (user_id INTEGER PRIMARY KEY, diamonds INTEGER NOT NULL DEFAULT 0, dia_claim_ms INTEGER NOT NULL DEFAULT 0, pts_claim_ms INTEGER NOT NULL DEFAULT 0)"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS music_unlocks (user_id INTEGER NOT NULL, track TEXT NOT NULL, until_ms INTEGER NOT NULL, PRIMARY KEY (user_id, track))"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS stage_rewards (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, stage INTEGER NOT NULL, PRIMARY KEY (user_id, diff, stage))"),
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS checkpoints (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, stage INTEGER NOT NULL, PRIMARY KEY (user_id, diff))")
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS checkpoints (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, stage INTEGER NOT NULL, PRIMARY KEY (user_id, diff))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS run_saves (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, stage INTEGER NOT NULL, points INTEGER NOT NULL, snapshot TEXT NOT NULL, updated_ms INTEGER NOT NULL, PRIMARY KEY (user_id, diff))")
     ]).catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -315,24 +316,81 @@ async function runStart(request, env, user) {
   try { b = await readJson(request); } catch (e) { /* default */ }
   const diff = Number.isInteger(Number(b.diff)) ? Number(b.diff) : 1;
   const from = Number.isInteger(Number(b.from)) ? Number(b.from) : 1;
+  const resume = b.resume === true;
   const md = await maxDiffOf(env, user.id);
   if (diff < 1 || diff > md) return json({ error: "locked" }, 403, CORS);
-  let st0 = 0, at0 = 0;
-  if (from > 1) {
+  let st0 = 0, at0 = 0, startPoints = 0, snapshot = null;
+  if (resume) {
+    const saved = await env.DB.prepare("SELECT stage, points, snapshot FROM run_saves WHERE user_id = ?1 AND diff = ?2").bind(user.id, diff).first();
+    if (!saved) return json({ error: "no_save" }, 404, CORS);
+    try { snapshot = JSON.parse(saved.snapshot); } catch (e) { return json({ error: "bad_save" }, 500, CORS); }
+    if (!snapshot || snapshot.v !== 1 || snapshot.stage !== saved.stage || snapshot.attack !== ATTACKS_PER_STAGE || snapshot.points !== saved.points) return json({ error: "bad_save" }, 500, CORS);
+    st0 = saved.stage; at0 = ATTACKS_PER_STAGE; startPoints = saved.points;
+  } else if (from > 1) {
     const cpEvery = Number(((await getPublished(env)).config.economy || {}).checkpointEvery) || CP_EVERY;
     const cp = await env.DB.prepare("SELECT stage FROM checkpoints WHERE user_id = ?1 AND diff = ?2").bind(user.id, diff).first();
     if (!cp || from > cp.stage || (from - 1) % cpEvery !== 0) return json({ error: "no_checkpoint" }, 403, CORS);
     st0 = from - 1; at0 = ATTACKS_PER_STAGE;
   }
   const id = randomHex(12), now = Date.now();
-  const bonus = await bonusOf(env, user.id);
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO runs2 (id, user_id, diff, started_ms, last_ms, stage, attack) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6)").bind(id, user.id, diff, now, st0, at0),
-    env.DB.prepare("DELETE FROM bonus WHERE user_id = ?1").bind(user.id)
-  ]);
-  return json({ runId: id, owned: await ownedOf(env, user.id), bonus, maxdiff: md, from }, 200, CORS);
+  const bonus = resume ? { pts: 0, cards: {} } : await bonusOf(env, user.id);
+  const stmts = [
+    env.DB.prepare("UPDATE runs2 SET valid = 0 WHERE user_id = ?1 AND valid = 1").bind(user.id),
+    env.DB.prepare("INSERT INTO runs2 (id, user_id, diff, started_ms, last_ms, stage, attack, points) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)").bind(id, user.id, diff, now, st0, at0, startPoints)
+  ];
+  if (!resume) {
+    stmts.push(env.DB.prepare("DELETE FROM run_saves WHERE user_id = ?1 AND diff = ?2").bind(user.id, diff));
+    stmts.push(env.DB.prepare("DELETE FROM bonus WHERE user_id = ?1").bind(user.id));
+  }
+  await env.DB.batch(stmts);
+  return json({ runId: id, owned: await ownedOf(env, user.id), bonus, maxdiff: md, from: resume ? st0 + 1 : from, snapshot }, 200, CORS);
 }
 
+function cleanRunSnapshot(s, stage, points) {
+  if (!s || typeof s !== "object" || Array.isArray(s) || s.v !== 1 || s.stage !== stage ||
+      s.attack !== ATTACKS_PER_STAGE || s.points !== points) return null;
+  const intMap = (obj, keys, max) => {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+    const out = {};
+    for (const k of keys) {
+      const n = obj[k];
+      if (!Number.isInteger(n) || n < 0 || n > max) return null;
+      out[k] = n;
+    }
+    return out;
+  };
+  const lv = intMap(s.lv, ["hp", "def", "atk", "spd"], 500);
+  const cd = intMap(s.cd, ["pack", "shield", "fire", "bolt", "wool"], 20);
+  if (!lv || !cd || !Number.isInteger(s.score) || s.score < 0 || s.score > 1000000000 ||
+      !Number.isInteger(s.kills) || s.kills < 0 || s.kills > 10000000 ||
+      !Number.isInteger(s.buys) || s.buys < 0 || s.buys > 20 ||
+      !Number.isInteger(s.xhp) || s.xhp < 0 || s.xhp > 1000) return null;
+  const up = {};
+  for (const k of ["pack", "fire", "bolt", "wool"]) {
+    const v = s.up && s.up[k];
+    if (!v || !Number.isInteger(v.d) || !Number.isInteger(v.s) || v.d < 0 || v.d > 8 || v.s < 0 || v.s > 8) return null;
+    up[k] = { d: v.d, s: v.s };
+  }
+  const numMap = (obj, keys, max) => {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+    const out = {};
+    for (const k of keys) {
+      const n = Number(obj[k]);
+      if (!Number.isFinite(n) || n < 0 || n > max) return null;
+      out[k] = n;
+    }
+    return out;
+  };
+  const eff = numMap(s.eff, ["shield", "wild", "multi"], 3600);
+  const pk = numMap(s.pk || {}, ["atk", "aspd", "def", "kp", "brk"], 100);
+  if (!eff || !pk || !s.dog || !Number.isFinite(s.dog.hp) || s.dog.hp <= 0 ||
+      s.dog.hp > 10000 || !Number.isFinite(s.dog.en) || s.dog.en < 0 || s.dog.en > 100) return null;
+  return {
+    v: 1, stage, attack: ATTACKS_PER_STAGE, points, score: s.score, kills: s.kills,
+    lv, cd, up, buys: s.buys, xhp: s.xhp, eff, pk,
+    dog: { hp: s.dog.hp, en: s.dog.en }
+  };
+}
 // The server never trusts a total from the client. Every finished attack is reported and checked:
 // right order, minimum real time, enemy-count limit, and a points ceiling. Records and daily-goal
 // progress come only from reports that pass these checks.
@@ -387,6 +445,11 @@ async function runAttack(request, env, user) {
   if (kills < 0 || kills > maxKills || fodder < 0 || fodder > 4 * count) return fail("bounds", { kills, maxKills });
   const gain = points - run.points;
   if (gain < 0 || gain > maxGain) return fail("points", { gain, max: maxGain });
+  let cleanSnapshot = null;
+  if (b.snapshot != null) {
+    cleanSnapshot = attack === ATTACKS_PER_STAGE ? cleanRunSnapshot(b.snapshot, stage, points) : null;
+    if (!cleanSnapshot) return fail("snapshot");
+  }
 
   const k = ((((run.diff - 1) * cap) + stage - 1) * ATTACKS_PER_STAGE + attack) * 1e9 + points;
   const finished = stage === cap && attack === ATTACKS_PER_STAGE;
@@ -398,6 +461,9 @@ async function runAttack(request, env, user) {
       "ON CONFLICT(user_id) DO UPDATE SET diff = excluded.diff, stage = excluded.stage, attack = excluded.attack, points = excluded.points, k = excluded.k, updated_at = datetime('now') WHERE excluded.k > rec2.k"
     ).bind(user.id, run.diff, stage, attack, points, k)
   ];
+  if (cleanSnapshot) {
+    stmts.push(env.DB.prepare("INSERT INTO run_saves (user_id, diff, stage, points, snapshot, updated_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(user_id, diff) DO UPDATE SET stage = excluded.stage, points = excluded.points, snapshot = excluded.snapshot, updated_ms = excluded.updated_ms WHERE excluded.stage >= run_saves.stage").bind(user.id, run.diff, stage, points, JSON.stringify(cleanSnapshot), now));
+  }
   if (finished) {
     stmts.push(env.DB.prepare("INSERT INTO progress (user_id, maxdiff) VALUES (?1, ?2) ON CONFLICT(user_id) DO UPDATE SET maxdiff = MAX(maxdiff, ?2)").bind(user.id, run.diff + 1));
   }
@@ -526,7 +592,9 @@ export default {
           const eco = (await getPublished(env)).config.economy || {};
           const cps = await env.DB.prepare("SELECT diff, stage FROM checkpoints WHERE user_id = ?1").bind(user.id).all();
           const checkpoints = {}; for (const x of cps.results) checkpoints[x.diff] = x.stage;
-          return json({ checkpoints, username: user.username, owned: await ownedOf(env, user.id), bonus: await bonusOf(env, user.id), maxdiff: await maxDiffOf(env, user.id), record: rec || null,
+          const sr = await env.DB.prepare("SELECT diff, stage, updated_ms FROM run_saves WHERE user_id = ?1").bind(user.id).all();
+          const saves = {}; for (const x of sr.results) saves[x.diff] = { stage: x.stage, updated: x.updated_ms };
+          return json({ checkpoints, saves, username: user.username, owned: await ownedOf(env, user.id), bonus: await bonusOf(env, user.id), maxdiff: await maxDiffOf(env, user.id), record: rec || null,
             diamonds: (await walletOf(env, user.id)).diamonds, claims: await claimsOf(env, user.id, eco), music: await musicMap(env, user.id), now: Date.now() }, 200, { ...CORS, "cache-control": "private, no-store" });
         }
         if (request.method === "POST") {
