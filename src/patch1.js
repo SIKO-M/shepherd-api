@@ -94,7 +94,7 @@ function doRevive(method) {
   showAd(function(){r.adUsed=1;G.revives=r;dog.en=100;dog.hp=S().max*.5;dog.inv=3;shake=.3;fl(dog.x,dog.y-20,"✨ احیا شد","#ffd34d");state="play";$("ov").classList.remove("on")});return}
  if(!US||!RUN){banner("برای احیای الماسی باید وارد حساب شوی");return}
  if(method==="ad"){
-  showAd(function(){api("/api/run/revive",{runId:RUN,method:"ad",testAd:true}).then(applyReviveResult).catch(function(e){banner(e&&e.error==="ads_disabled"?"تبلیغ واقعی هنوز متصل نشده":e&&e.error==="ad_limit"?"سهمیه احیای تبلیغی این دست تمام شده":"ثبت احیا انجام نشد")})});
+  showAd(function(){api("/api/run/revive",{runId:RUN,method:"ad",testAd:true}).then(applyReviveResult).catch(function(e){if(e&&e.adUsed!=null)G.revives.adUsed=Number(e.adUsed);if(e&&e.paidCount!=null)G.revives.paidCount=Number(e.paidCount);state="over";banner(e&&e.error==="ads_disabled"?"تبلیغ واقعی هنوز متصل نشده":e&&e.error==="ad_limit"?"سهمیه احیای تبلیغی این دست تمام شده":"ثبت احیا انجام نشد");gameOver()})});
  } else {
   api("/api/run/revive",{runId:RUN,method:"diamonds"}).then(applyReviveResult).catch(function(e){
    var m=e&&e.error==="insufficient_diamonds"?"الماس کافی نداری":e&&e.error==="paid_limit"?"سهمیه احیای الماسی تمام شده":"ثبت احیا انجام نشد";
