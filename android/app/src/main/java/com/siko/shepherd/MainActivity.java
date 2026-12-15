@@ -18,8 +18,8 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 public final class MainActivity extends Activity {
-    private static final String GAME_URL =
-            "https://shepherd-api.dvzvb6emu37s.workers.dev/";
+    private static final String GAME_URL = BuildConfig.GAME_URL;
+    private static final String GAME_HOST = Uri.parse(GAME_URL).getHost();
 
     private WebView webView;
     private FrameLayout root;
