@@ -8,9 +8,9 @@ const day = (d, kills, fodder, stage, bonus) => [
 export const DEFAULT_CONFIG = {
   schemaVersion: 1,
   timezoneOffsetMinutes: 210,
-  economy: { killPoints: 5, killPtsPerStage: 0.08, fodderPoints: 10, fodderPerStage: 0.2, interestRate: 0.05, interestCap: 60, healAfterAttack: 0.2, breakSeconds: 9, adPassMinutes: 30,
+  economy: { killPoints: 5, killPtsPerStage: 0.14, fodderPoints: 10, fodderPerStage: 0.2, costGrow: 1.4, cardBase: 130, cardGrow: 1.7, upgradeGrow: 1.45, interestRate: 0.05, interestCap: 60, healAfterAttack: 0.2, breakSeconds: 9, adPassMinutes: 30,
     stagesPerLevel: 100, diffMultiplier: 1.8, hpGrow: 1.26, atkGrow: 1.17, lateFromStage: 12, hpLate: 0.26, atkLate: 0.17,
-    attackClear: 12, stageClear: 60, bonusWave: 20, clearGrow: 1.1, stageDiamondEvery: 10, stageDiamonds: 10, diaAdHours: 12, ptsAdHours: 6, musicHours: 6, diaAdAmount: 5, ptsAdAmount: 100 },
+    attackClear: 8, stageClear: 45, bonusWave: 12, clearGrow: 1.11, stageDiamondEvery: 10, stageDiamonds: 10, diaAdHours: 12, ptsAdHours: 6, musicHours: 6, diaAdAmount: 5, ptsAdAmount: 100 },
   cards: {
     pack:   { icon: "🐕", name: "دسته سگ‌ها",     behavior: "summon_dog",   baseCost: 110, damage: 6,  interval: 1.1 },
     shield: { icon: "🛡️", name: "سپر گوسفندان",   behavior: "flock_shield", baseCost: 110, reductionPerLevel: 0.15 },
