@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>سگ گله‌بان</title>
+<meta name="application-name" content="Smart Dog &amp; Survival Math">
+<meta name="description" content="سگ باهوش و محاسبه بقا؛ یک بازی بقا و دفاع از گله با تصمیم‌گیری و محاسبه هوشمند.">
+<title>سگ باهوش و محاسبه بقا | Smart Dog &amp; Survival Math</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon.svg"><style>@font-face{font-family:"Vazirmatn";src:url("assets/Vazirmatn-Regular.woff2") format("woff2");font-weight:400;font-display:swap}@font-face{font-family:"Vazirmatn";src:url("assets/Vazirmatn-Bold.woff2") format("woff2");font-weight:700 800;font-display:swap}</style>
 <style>
 :root{--ink:#fff8e8;--glass:rgba(24,34,18,.62);--gold:#ffd34d;--red:#ff5a4d;--green:#7bd35a;--card:#2a3a20}
@@ -522,7 +524,7 @@ function startScreen(msg){var md=maxDiff();SEL=Math.max(1,Math.min(SEL,md));
  h+="<div class='dcard more'>∞</div></div><p class='dnote'>"+(msg||"سطح "+fa(SEL)+" انتخاب شده است. برای باز شدن سطح بعد باید همه‌ی "+fa(CFG.stagesPerLevel)+" مرحله‌ی این سطح را تمام کنی.")+"</p></div>";
  h+="<div class='mbot'><button class='btn' id='start' style='width:100%'>▶ شروع بازی · سطح "+fa(SEL)+"</button><div class='mgrid'><button class='mb' id='shop'>🛒 فروشگاه کارت‌ها</button><button class='mb' id='help'>📖 توضیحات</button><button class='mb' id='quests'>🎯 چالش‌های روز</button><button class='mb' id='user'>👤 "+(US?esc(US.name):"ثبت‌نام / ورود")+"</button><button class='mb' id='board' style='grid-column:1/-1'>🏆 جدول رکوردها</button></div><small style='opacity:.6;text-align:center;line-height:1.8'>ساخته‌شده توسط مصطفی رشنو و پویا رشنو<br>تنظیمات بازی: "+CV+"</small></div></div>";
  $("ov").innerHTML=h;$("ov").classList.add("on");$("ov").scrollTop=0}
-function showSplash(){$("ov").innerHTML="<div style='text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px'><img src='"+CFG.asset+"logo.svg' alt='' style='width:150px;height:150px' onerror='this.style.display=\"none\"'><h1 style='font-size:38px'>🐕 سگ گله‌بان</h1><p style='font-size:15px;line-height:2'>ساخته‌شده توسط<br><b style='color:var(--gold)'>مصطفی رشنو</b> و <b style='color:var(--gold)'>پویا رشنو</b></p><button class='btn' id='splashgo'>ورود به بازی</button></div>";$("ov").classList.add("on");
+function showSplash(){$("ov").innerHTML="<div style='text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px'><img src='"+CFG.asset+"logo.svg' alt='' style='width:150px;height:150px' onerror='this.style.display=\"none\"'><h1 style='font-size:30px;line-height:1.6'>🐕 سگ باهوش و محاسبه بقا</h1><p style='font-size:14px;direction:ltr'>Smart Dog &amp; Survival Math</p><p style='font-size:15px;line-height:2'>ساخته‌شده توسط<br><b style='color:var(--gold)'>مصطفی رشنو</b> و <b style='color:var(--gold)'>پویا رشنو</b></p><button class='btn' id='splashgo'>ورود به بازی</button></div>";$("ov").classList.add("on");
  setTimeout(function(){if(state==="start"&&$("splashgo"))startScreen()},2600)}
 var DAYN=[["sat","شنبه"],["sun","یکشنبه"],["mon","دوشنبه"],["tue","سه‌شنبه"],["wed","چهارشنبه"],["thu","پنجشنبه"],["fri","جمعه"]];
 function localWeek(){var P=function(n){return{type:"points",amount:n}},C=function(c){return{type:"card_level",card:c}},o={},
