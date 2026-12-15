@@ -2,7 +2,7 @@
 export const PATCH1 = String.raw`/* patch1.js — loaded AFTER the main game script. Overrides/extends game functions. */
 
 /* ---------- 1) Balance (harder game). Old published configs are overridden unless economy.balanceVersion >= 2 ---------- */
-var BAL={costGrow:1.40,cardBase:130,cardGrow:1.7,upgradeGrow:1.45,killPtsPerStage:.14,puChance:.25,hpGrow:1.28,atkGrow:1.18,lateFromStage:11,
+var BAL={costGrow:1.32,cardBase:130,cardGrow:1.7,upgradeGrow:1.45,killPtsPerStage:.14,puChance:.25,hpGrow:1.28,atkGrow:1.18,lateFromStage:11,
  attackClear:8,stageClear:45,bonusWave:12,clearGrow:1.11,bossHp:2,bossAtk:1.3};
 function balApply(){CFG.costGrow=BAL.costGrow;CFG.cardBase=BAL.cardBase;CFG.cardGrow=BAL.cardGrow;CFG.upgradeGrow=BAL.upgradeGrow;CFG.killPtsPerStage=BAL.killPtsPerStage;CFG.puChance=BAL.puChance;
  CFG.enemy.hpGrow=BAL.hpGrow;CFG.enemy.atkGrow=BAL.atkGrow;CFG.lateFromStage=BAL.lateFromStage;CFG.attackClear=BAL.attackClear;CFG.stageClear=BAL.stageClear;
