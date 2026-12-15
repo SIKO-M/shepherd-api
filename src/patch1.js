@@ -24,7 +24,7 @@ function showPauseMenu(){$("ov").innerHTML="<h1>⏸ توقف</h1><p>مرحله "
 var _pauseGame=pauseGame;
 pauseGame=function(q){if(q)return _pauseGame(q);if(state!=="play")return;joy=null;state="pause";showPauseMenu()};
 var _startScreen=startScreen;
-startScreen=function(m){if(state==="pause"){showPauseMenu();return}_startScreen(m);var b=$("start"),c=cpOf(SEL);if(b&&c>1)b.insertAdjacentHTML("beforebegin","<button class='btn' id='cp' style='width:100%;background:linear-gradient(#9be3ff,#4aa3e0);box-shadow:0 5px 0 #26709e;color:#06243a'>💾 ادامه از مرحله "+fa(c)+"</button>")};
+startScreen=function(m){if(state==="pause"){showPauseMenu();return}_startScreen(m);var saves=US?(lsGet("shep_saves_srv",{})||{}):{},keys=Object.keys(saves);keys.sort(function(a,b){return Number((saves[b]||{}).updated||0)-Number((saves[a]||{}).updated||0)});var k=keys[0],sv=k&&saves[k],b=$("start");_continueDiff=k?Number(k):0;if(b&&sv&&sv.stage>0)b.insertAdjacentHTML("beforebegin","<button class='btn' id='continue' style='width:100%;background:linear-gradient(#9be3ff,#4aa3e0);box-shadow:0 5px 0 #26709e;color:#06243a'>💾 ادامه بازی قبلی · مرحله "+fa(Number(sv.stage)+1)+" · سطح "+fa(Number(k))+"</button>")};
 unlockTrack=function(id){var prev=state;showAd(function(){state=prev;var fin=function(){lsSet("shep_track",id);lsSet("shep_trk_note_"+id,0);musStop();musStart();showMusic("✔ آهنگ باز شد و پخش می‌شود")};
  if(US)api("/api/ads/music",{track:id}).then(function(j){lsSet("shep_music_until",j.music||{});fin()}).catch(function(e){showMusic(e&&e.error==="ads_disabled"?"تبلیغ هنوز فعال نیست":"اتصال به سرور برقرار نشد")});
  else{var u=musUntil();u[id]=Date.now()+CFG.musicHours*36e5;lsSet("shep_music_until",u);fin()}})};
@@ -63,19 +63,24 @@ renderBetween=function(){_renderBetween();var el=$("dgm");if(el&&G.t0!=null){var
  el.insertAdjacentHTML("afterend","<div style='font-size:12px;opacity:.85;line-height:1.8'>این حمله: ⭐ +"+fa(tot)+" = شکار و علوفه +"+fa(Math.max(0,tot-cb))+" · جایزه‌ی عبور +"+fa(cb)+(G.intr?" · سود پس‌انداز +"+fa(G.intr):"")+"</div>")}};
 
 
-/* ---------- 7) Checkpoints: continue from the last saved stage (every 10 stages) ---------- */
-function cpOf(d){var c=lsGet("shep_cp",{});return US&&c[d]?Number(c[d]):1}
+/* ---------- 7) Server-authoritative boss checkpoints ---------- */
 var _applyMe=applyMe;
-applyMe=function(j){_applyMe(j);lsSet("shep_cp",j.checkpoints||{})};
-function resumeKit(from){var n=Math.round(14*(1-Math.exp(-(from-1)/18)));["hp","def","atk","spd"].forEach(function(k){G.lv[k]=n});
- var c=Math.min(CFG.cardMax,1+Math.floor((from-1)/20));["fire","wool"].forEach(function(k){G.cd[k]=Math.max(G.cd[k],c)});
- if(from>=21)G.cd.shield=Math.max(G.cd.shield,Math.min(CFG.cardMax,Math.floor(from/20)));
- if(from>=31)G.cd.bolt=Math.max(G.cd.bolt,Math.min(CFG.cardMax,1+Math.floor((from-31)/20)));
- if(from>=41)G.cd.pack=Math.max(G.cd.pack,Math.min(CFG.cardMax,1+Math.floor((from-41)/20)));
- G.pts+=Math.round(40*(from-1)*dm());G.s=from-1;G.a=CFG.attacksPerStage;dog.hp=S().max}
-function startRunFrom(from){RUN=null;var d=Math.max(1,Math.min(SEL,maxDiff()));$("ov").innerHTML="<h1>⏳</h1><p>در حال آماده‌سازی…</p>";
- api("/api/run/start",{diff:d,from:from}).then(function(j){RUN=j.runId;lsSet("shep_own_srv",j.owned||[]);newGame();G.d=d;applyBonus(j.bonus);resumeKit(from);beginAttack()})
- .catch(function(e){var c=e&&e.error;if(c==="unauthorized"){logout();showAuth("نشست منقضی شد؛ دوباره وارد شو");return}startScreen(c==="no_checkpoint"?"ذخیره‌گاه معتبر نیست":"اتصال به سرور برقرار نشد")})}
+applyMe=function(j){_applyMe(j);lsSet("shep_cp",j.checkpoints||{});lsSet("shep_saves_srv",j.saves||{})};
+var _continueDiff=0;
+function startRunContinue(){
+ var d=_continueDiff||SEL;RUN=null;$("ov").innerHTML="<h1>⏳</h1><p>در حال بازیابی آخرین ذخیره‌گاه…</p>";$("ov").classList.add("on");
+ api("/api/run/start",{diff:d,resume:true}).then(function(j){
+  var s=j&&j.snapshot;if(!s||s.v!==1)throw{error:"bad_save"};
+  RUN=j.runId;lsSet("shep_own_srv",j.owned||[]);newGame();G.d=d;
+  G.s=s.stage;G.a=s.attack;G.pts=s.score;G.tot=s.points;G.kills=s.kills;
+  G.lv=s.lv;G.cd=s.cd;G.up=s.up;G.buys=s.buys;G.xhp=s.xhp;G.eff=s.eff;G.pk=s.pk||{};
+  dog.hp=Math.min(s.dog.hp,S().max);dog.en=s.dog.en;
+  beginAttack();
+ }).catch(function(e){
+  var c=e&&e.error;if(c==="unauthorized"){logout();showAuth("نشست منقضی شد؛ دوباره وارد شو");return}
+  refreshMe().then(function(){startScreen(c==="no_save"?"ذخیره‌گاه قابل ادامه‌ای وجود ندارد":"بازیابی ذخیره‌گاه انجام نشد")});
+ });
+}
 
 /* ---------- 8) Boss reward: choose 1 of 3 perks (kept for the rest of the run) ---------- */
 function perkGold(){return Math.round(120*(1+.1*(G.s-1))*dm())}
@@ -97,7 +102,7 @@ betweenAttacks=function(){if(G.a===CFG.attacksPerStage&&!G.perkPicked&&G.s<CFG.s
 $("ov").addEventListener("click",function(ev){var t=ev.target.closest("button");if(!t)return;
  if(t.dataset.pk2!==undefined&&state==="perk"){var p=G.perkOffer[Number(t.dataset.pk2)];if(p){p.f();sfx("pick");G.perkPicked=true;betweenAttacks()}}
  else if(t.id==="rrk"&&state==="perk"){needAd(function(){state="perk";showPerk()})}
- else if(t.id==="cp"&&state==="start"){startRunFrom(cpOf(SEL))}});
+ else if(t.id==="continue"&&state==="start"){startRunContinue()}});
 
 /* ---------- 9) Combo and game feel ---------- */
 var CMB_T=2.5,_lastCmb="";
