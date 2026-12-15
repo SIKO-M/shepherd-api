@@ -437,7 +437,7 @@ async function runAttack(request, env, user) {
     const perkF = 1 + 0.15 * Math.max(0, s2 - 1); // maximum one hunter perk after each previous boss
     const killGrow = legacyBalance ? 0.14 : (Number(eco.killPtsPerStage) || 0.14);
     const fodderGrow = Number(eco.fodderPerStage) || 0.2;
-    const perKill = Math.ceil(Number(eco.killPoints || 5) * (1 + killGrow * (s2 - 1)) * topAll * mult * 2 * perkF) + 1; // x2 = max combo
+    const perKill = Math.round(Math.round(Number(eco.killPoints || 5) * (1 + killGrow * (s2 - 1)) * topAll * mult) * 2 * perkF) + 1; // mirrors client rounding, x2 = max combo
     const perFodder = Math.round(Number(eco.fodderPoints || 10) * (1 + fodderGrow * (s2 - 1)) * mult) * 2;
     const clearGrowth = legacyBalance ? 1.11 : (Number(eco.clearGrow) || 1.11);
     const cf = Math.pow(clearGrowth, s2 - 1) * mult;
