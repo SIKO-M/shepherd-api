@@ -14,6 +14,36 @@ android {
         versionName = "1.0.0"
     }
 
+    // Separate server environments. The staging app has its own application ID
+    // and cannot be mistaken for the production app on an Android device.
+    flavorDimensions += "environment"
+    productFlavors {
+        create("staging") {
+            dimension = "environment"
+            applicationIdSuffix = ".staging"
+            versionNameSuffix = "-staging"
+            buildConfigField(
+                "String",
+                "GAME_URL",
+                "\"https://shepherd-api-gameplay.dvzvb6emu37s.workers.dev/\""
+            )
+            resValue("string", "app_name", "سگ باهوش و محاسبه بقا (آزمایشی)")
+        }
+        create("production") {
+            dimension = "environment"
+            buildConfigField(
+                "String",
+                "GAME_URL",
+                "\"https://shepherd-api.dvzvb6emu37s.workers.dev/\""
+            )
+            resValue("string", "app_name", "سگ باهوش و محاسبه بقا")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
