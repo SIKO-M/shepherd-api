@@ -363,7 +363,7 @@ async function runRevive(request, env, user) {
   if (method === "ad") {
     if (env.ALLOW_TEST_ADS !== "1" || b.testAd !== true) return json({ error: "ads_disabled" }, 503, CORS);
     const r = await env.DB.prepare("UPDATE run_revives SET ad_used = 1, updated_ms = ?4 WHERE user_id = ?1 AND diff = ?2 AND run_id = ?3 AND ad_used = 0").bind(user.id, run.diff, run.id, Date.now()).run();
-    if (!r.meta.changes) return json({ error: "ad_limit" }, 409, CORS);
+    if (!r.meta.changes) return json({ error: "ad_limit", adUsed: rv.ad_used, paidCount: rv.paid_count }, 409, CORS);
     return json({ ok: true, method: "ad", adUsed: 1, paidCount: rv.paid_count, diamonds: (await walletOf(env, user.id)).diamonds }, 200, CORS);
   }
   if (method !== "diamonds") return json({ error: "invalid_method" }, 400, CORS);
