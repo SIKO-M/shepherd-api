@@ -31,7 +31,8 @@ function init(env) {
       env.DB.prepare("CREATE TABLE IF NOT EXISTS music_unlocks (user_id INTEGER NOT NULL, track TEXT NOT NULL, until_ms INTEGER NOT NULL, PRIMARY KEY (user_id, track))"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS stage_rewards (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, stage INTEGER NOT NULL, PRIMARY KEY (user_id, diff, stage))"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS checkpoints (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, stage INTEGER NOT NULL, PRIMARY KEY (user_id, diff))"),
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS run_saves (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, stage INTEGER NOT NULL, points INTEGER NOT NULL, snapshot TEXT NOT NULL, updated_ms INTEGER NOT NULL, PRIMARY KEY (user_id, diff))")
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS run_saves (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, stage INTEGER NOT NULL, points INTEGER NOT NULL, snapshot TEXT NOT NULL, updated_ms INTEGER NOT NULL, PRIMARY KEY (user_id, diff))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS run_revives (user_id INTEGER NOT NULL, diff INTEGER NOT NULL, run_id TEXT NOT NULL, ad_used INTEGER NOT NULL DEFAULT 0, paid_count INTEGER NOT NULL DEFAULT 0, nonce TEXT NOT NULL DEFAULT '', updated_ms INTEGER NOT NULL, PRIMARY KEY (user_id, diff))")
     ]).catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -338,12 +339,49 @@ async function runStart(request, env, user) {
     env.DB.prepare("UPDATE runs2 SET valid = 0 WHERE user_id = ?1 AND valid = 1").bind(user.id),
     env.DB.prepare("INSERT INTO runs2 (id, user_id, diff, started_ms, last_ms, stage, attack, points) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)").bind(id, user.id, diff, now, st0, at0, startPoints)
   ];
-  if (!resume) {
+  if (resume) {
+    stmts.push(env.DB.prepare("INSERT INTO run_revives (user_id, diff, run_id, ad_used, paid_count, updated_ms) VALUES (?1, ?2, ?3, 0, 0, ?4) ON CONFLICT(user_id, diff) DO UPDATE SET run_id = excluded.run_id, updated_ms = excluded.updated_ms").bind(user.id, diff, id, now));
+  } else {
     stmts.push(env.DB.prepare("DELETE FROM run_saves WHERE user_id = ?1 AND diff = ?2").bind(user.id, diff));
     stmts.push(env.DB.prepare("DELETE FROM bonus WHERE user_id = ?1").bind(user.id));
+    stmts.push(env.DB.prepare("INSERT INTO run_revives (user_id, diff, run_id, ad_used, paid_count, nonce, updated_ms) VALUES (?1, ?2, ?3, 0, 0, '', ?4) ON CONFLICT(user_id, diff) DO UPDATE SET run_id = excluded.run_id, ad_used = 0, paid_count = 0, nonce = '', updated_ms = excluded.updated_ms").bind(user.id, diff, id, now));
   }
   await env.DB.batch(stmts);
-  return json({ runId: id, owned: await ownedOf(env, user.id), bonus, maxdiff: md, from: resume ? st0 + 1 : from, snapshot }, 200, CORS);
+  const rv = await env.DB.prepare("SELECT ad_used, paid_count FROM run_revives WHERE user_id = ?1 AND diff = ?2").bind(user.id, diff).first();
+  return json({ runId: id, owned: await ownedOf(env, user.id), bonus, maxdiff: md, from: resume ? st0 + 1 : from, snapshot, revives: { adUsed: rv ? rv.ad_used : 0, paidCount: rv ? rv.paid_count : 0 } }, 200, CORS);
+}
+
+
+async function runRevive(request, env, user) {
+  let b;
+  try { b = await readJson(request); } catch (e) { return json({ error: "invalid" }, 400, CORS); }
+  const runId = String(b.runId || ""), method = String(b.method || "");
+  const run = await env.DB.prepare("SELECT id, diff FROM runs2 WHERE id = ?1 AND user_id = ?2 AND valid = 1").bind(runId, user.id).first();
+  if (!run) return json({ error: "no_run" }, 404, CORS);
+  const rv = await env.DB.prepare("SELECT run_id, ad_used, paid_count FROM run_revives WHERE user_id = ?1 AND diff = ?2").bind(user.id, run.diff).first();
+  if (!rv || rv.run_id !== run.id) return json({ error: "revive_state" }, 409, CORS);
+  if (method === "ad") {
+    if (env.ALLOW_TEST_ADS !== "1" || b.testAd !== true) return json({ error: "ads_disabled" }, 503, CORS);
+    const r = await env.DB.prepare("UPDATE run_revives SET ad_used = 1, updated_ms = ?4 WHERE user_id = ?1 AND diff = ?2 AND run_id = ?3 AND ad_used = 0").bind(user.id, run.diff, run.id, Date.now()).run();
+    if (!r.meta.changes) return json({ error: "ad_limit" }, 409, CORS);
+    return json({ ok: true, method: "ad", adUsed: 1, paidCount: rv.paid_count, diamonds: (await walletOf(env, user.id)).diamonds }, 200, CORS);
+  }
+  if (method !== "diamonds") return json({ error: "invalid_method" }, 400, CORS);
+  if (rv.paid_count >= 5) return json({ error: "paid_limit", paidCount: rv.paid_count }, 409, CORS);
+  const costs = [5, 20, 40, 65, 100], cost = costs[rv.paid_count];
+  const w = await walletOf(env, user.id);
+  if (w.diamonds < cost) return json({ error: "insufficient_diamonds", cost, diamonds: w.diamonds }, 409, CORS);
+  const nonce = randomHex(16), now = Date.now(), nextCount = rv.paid_count + 1;
+  const results = await env.DB.batch([
+    env.DB.prepare("UPDATE run_revives SET paid_count = paid_count + 1, nonce = ?5, updated_ms = ?6 WHERE user_id = ?1 AND diff = ?2 AND run_id = ?3 AND paid_count = ?4 AND paid_count < 5 AND EXISTS (SELECT 1 FROM wallet WHERE user_id = ?1 AND diamonds >= ?7)").bind(user.id, run.diff, run.id, rv.paid_count, nonce, now, cost),
+    env.DB.prepare("UPDATE wallet SET diamonds = diamonds - ?1 WHERE user_id = ?2 AND diamonds >= ?1 AND EXISTS (SELECT 1 FROM run_revives WHERE user_id = ?2 AND diff = ?3 AND run_id = ?4 AND paid_count = ?5 AND nonce = ?6)").bind(cost, user.id, run.diff, run.id, nextCount, nonce)
+  ]);
+  if (!results[0].meta.changes) return json({ error: "revive_conflict" }, 409, CORS);
+  if (!results[1].meta.changes) {
+    await env.DB.prepare("UPDATE run_revives SET paid_count = paid_count - 1, nonce = '' WHERE user_id = ?1 AND diff = ?2 AND run_id = ?3 AND paid_count = ?4 AND nonce = ?5").bind(user.id, run.diff, run.id, nextCount, nonce).run();
+    return json({ error: "insufficient_diamonds" }, 409, CORS);
+  }
+  return json({ ok: true, method: "diamonds", adUsed: rv.ad_used, paidCount: nextCount, cost, diamonds: (await walletOf(env, user.id)).diamonds, nextCost: costs[nextCount] || null }, 200, CORS);
 }
 
 function cleanRunSnapshot(s, stage, points) {
@@ -592,7 +630,7 @@ export default {
         return json({ records: r.results, me }, 200, { ...CORS, "cache-control": "no-store, no-cache, must-revalidate", "pragma": "no-cache", "expires": "0" });
       }
 
-      if (["/api/me", "/api/purchase/test", "/api/shop/buy", "/api/ads/diamonds", "/api/ads/points", "/api/ads/music", "/api/run/start", "/api/run/attack", "/api/quests/claim"].includes(path)) {
+      if (["/api/me", "/api/purchase/test", "/api/shop/buy", "/api/ads/diamonds", "/api/ads/points", "/api/ads/music", "/api/run/start", "/api/run/attack", "/api/run/revive", "/api/quests/claim"].includes(path)) {
         const user = await authUser(request, env);
         if (!user) return json({ error: "unauthorized" }, 401, CORS);
         if (path === "/api/me" && request.method === "GET") {
@@ -613,6 +651,7 @@ export default {
           if (path === "/api/ads/music") return await adClaim(request, env, user, "music");
           if (path === "/api/run/start") return await runStart(request, env, user);
           if (path === "/api/run/attack") return await runAttack(request, env, user);
+          if (path === "/api/run/revive") return await runRevive(request, env, user);
           if (path === "/api/quests/claim") return await claimQuest(request, env, user);
         }
       }
