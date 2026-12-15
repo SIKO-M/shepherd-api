@@ -375,7 +375,7 @@ function cleanRunSnapshot(s, stage, points) {
     if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
     const out = {};
     for (const k of keys) {
-      const n = Number(obj[k]);
+      const n = obj[k] == null ? 0 : Number(obj[k]);
       if (!Number.isFinite(n) || n < 0 || n > max) return null;
       out[k] = n;
     }
